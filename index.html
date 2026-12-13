@@ -70,7 +70,7 @@
           <div class="stage-caption"><span class="sound-bars"><i></i><i></i><i></i><i></i></span><span id="stage-message">Your avatar appears here</span><span class="audio-meter"><small>MIC</small><span class="meter-track"><i class="level-fill"></i></span><b class="level-value">0%</b></span></div>
         </div>
         <div class="source-card">
-          <div><p class="eyebrow">TIKTOK LIVE STUDIO</p><h3>Add the avatar to TikTok</h3><p>Try the Link source mic button first. If its meter stays at 0 or says <b>MIC ON · NO LEVEL</b>, open this overlay in Chrome, allow its mic, then add <b>Add source → Window capture → Chrome</b> in TikTok. Keep Chrome open and unminimized; the room background is included. Keep your normal TikTok mic on for voice audio.</p></div>
+          <div><p class="eyebrow">TIKTOK LIVE STUDIO</p><h3>Add the avatar to TikTok</h3><p>The overlay requests mic access and tries to start on load. Allow the browser prompt if shown; if it needs a click, choose <b>Interact</b> and click <b>Activate mic</b>. If the meter still says <b>MIC ON · NO LEVEL</b>, open this overlay in Chrome, allow its mic, then add <b>Add source → Window capture → Chrome</b> in TikTok. Keep Chrome open and unminimized; the room background is included. Keep your normal TikTok mic on for voice audio.</p></div>
           <button class="copy-button" id="copy-link" type="button">Copy overlay link</button>
         </div>
       </section>
@@ -87,7 +87,7 @@
       <div class="mouth" id="overlay-mouth" aria-hidden="true"><span></span></div>
     </div>
     <div class="overlay-controls" id="overlay-controls">
-      <button id="overlay-mic-button" type="button">Enable mic for this source</button>
+      <button id="overlay-mic-button" type="button">Activate mic</button>
       <span id="overlay-mic-state">MIC OFF · CLICK ENABLE</span>
       <span class="audio-meter"><small>MIC</small><span class="meter-track"><i class="level-fill"></i></span><b class="level-value">0%</b></span>
     </div>

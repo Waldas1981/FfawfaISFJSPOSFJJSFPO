@@ -248,10 +248,16 @@
     frame = requestAnimationFrame(animateMic);
   }
 
-  async function startMic() {
+  function runMicAnimation() {
+    setMicState(true);
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(animateMic);
+  }
+
+  async function startMic(automatic = false) {
     if (micStarting || mediaStream) return;
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      setMicState(false, 'Microphone access is unavailable here. Open the HTTPS overlay in a browser source that supports mic permission.');
+      setMicState(false, 'Microphone access is unavailable here. Open the HTTPS overlay in a browser that supports mic permission.');
       return;
     }
     micStarting = true;
@@ -259,23 +265,30 @@
     silentFrames = 0;
     noSignalShown = false;
     try {
-      // Create/resume audio in the button's click gesture so embedded browsers do not
-      // leave the analyser's AudioContext suspended by autoplay rules.
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      audioContext = new AudioContextClass();
-      await audioContext.resume();
-      // Ask for the browser's default audio input with no optional constraints;
-      // embedded webviews are more likely to support this simple request.
+      if (!automatic) {
+        // On the first visit, create/resume audio directly from the user's click.
+        audioContext = new AudioContextClass();
+        await audioContext.resume();
+      }
+      // Try to reuse an existing permission on page load. Browsers still require
+      // the user to grant first-time access; the visible button remains the fallback.
       mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (automatic) {
+        audioContext = new AudioContextClass();
+        await audioContext.resume().catch(() => {});
+      }
       analyser = audioContext.createAnalyser();
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.55;
       audioContext.createMediaStreamSource(mediaStream).connect(analyser);
       sampleBuffer = new Uint8Array(analyser.fftSize);
       frequencyBuffer = new Uint8Array(analyser.frequencyBinCount);
-      setMicState(true);
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(animateMic);
+      if (audioContext.state === 'suspended') {
+        setMicState(false, 'Microphone permission is ready. Click Activate mic to start the sound meter.');
+        return;
+      }
+      runMicAnimation();
     } catch (error) {
       if (mediaStream) mediaStream.getTracks().forEach((track) => track.stop());
       mediaStream = null;
@@ -287,7 +300,7 @@
       const errorName = error?.name;
       let message = 'Could not start the microphone. Check Windows microphone privacy and close other apps using it.';
       if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError' || errorName === 'SecurityError') {
-        message = 'Microphone blocked. Allow access for this Link/browser source in TikTok and retry.';
+        message = 'Microphone permission needs your approval. Click Activate mic and allow access.';
       } else if (errorName === 'NotFoundError' || errorName === 'DevicesNotFoundError') {
         message = 'No microphone was found. Connect/select a mic, then retry.';
       } else if (errorName === 'NotReadableError' || errorName === 'TrackStartError') {
@@ -317,8 +330,16 @@
   }
 
   async function toggleMic() {
-    if (mediaStream) await stopMic();
-    else await startMic();
+    if (mediaStream && audioContext?.state === 'suspended') {
+      try {
+        await audioContext.resume();
+        if (audioContext.state === 'running') runMicAnimation();
+        else setMicState(false, 'Click Activate mic again if the browser kept audio paused.');
+      } catch {
+        setMicState(false, 'Click Activate mic to resume browser audio.');
+      }
+    } else if (mediaStream) await stopMic();
+    else await startMic(false);
   }
   micButton.addEventListener('click', toggleMic);
   overlayMicButton.addEventListener('click', toggleMic);
@@ -341,8 +362,15 @@
     }
   });
 
+  async function startMicAutomatically() {
+    // Attempt activation on load; if the browser needs a gesture or permission,
+    // startMic leaves the in-source Activate button available as a fallback.
+    await startMic(true);
+  }
+
   if (isOverlay) {
     document.title = 'TalkFrame — TikTok Browser Source';
-    setMicState(false, 'Click Enable mic in the browser source to request permission.');
+    setMicState(false, 'Checking saved microphone permission…');
+    void startMicAutomatically();
   }
 })();
