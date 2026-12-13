@@ -239,7 +239,20 @@
         : speaking ? 'Speaking detected' : (mediaStream ? 'Listening for your voice' : 'Your avatar appears here');
   }
 
-  async function playFollowSound() {
+  const followChime = new Audio('assets/follow-chime.wav');
+  followChime.preload = 'auto';
+  followChime.volume = .95;
+
+  function playFollowSound() {
+    try {
+      followChime.pause();
+      followChime.currentTime = 0;
+      const playback = followChime.play();
+      if (playback?.catch) playback.catch(() => { void playFollowSoundWithWebAudio(); });
+    } catch { void playFollowSoundWithWebAudio(); }
+  }
+
+  async function playFollowSoundWithWebAudio() {
     try {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) return;
@@ -255,10 +268,10 @@
         const oscillator = context.createOscillator();
         const gain = context.createGain();
         const begins = start + index * .095;
-        oscillator.type = 'sine';
+        oscillator.type = 'triangle';
         oscillator.frequency.setValueAtTime(frequency, begins);
         gain.gain.setValueAtTime(.0001, begins);
-        gain.gain.exponentialRampToValueAtTime(.045, begins + .018);
+        gain.gain.exponentialRampToValueAtTime(.16, begins + .018);
         gain.gain.exponentialRampToValueAtTime(.0001, begins + .18);
         oscillator.connect(gain);
         gain.connect(context.destination);
@@ -506,7 +519,7 @@
       if (voiceEchoEnabled) {
         setVoiceEchoStatus('Listening for your next sentence.');
         scheduleVoiceRecognitionRestart();
-      }
+      } else setVoiceEchoStatus('Test voice finished.');
     };
     utterance.onerror = () => {
       voiceSpeechActive = false;
@@ -680,6 +693,13 @@
     storage.set('voiceEcho', String(voiceEchoEnabled));
     startVoiceEcho();
     if (voiceEchoEnabled && !mediaStream && !micStarting) void startMic(false);
+  });
+  $('test-voice').addEventListener('click', () => {
+    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
+      setVoiceEchoStatus('This browser does not support spoken playback.');
+      return;
+    }
+    speakRecognizedWords('This is a test of the TalkFrame browser voice.');
   });
   $('test-follow').addEventListener('click', () => publishLiveEvent({ type: 'follow' }));
   document.querySelectorAll('[data-test-gift]').forEach((button) => {

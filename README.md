@@ -46,7 +46,7 @@ The overlay also accepts `{ type: 'follow' }` and `{ type: 'gift', giftValue: 30
 
 ## Optional AI voice echo
 
-Check **AI voice echo** on the setup page to have the browser recognize your final sentence and speak it back with its installed synthetic voice. The overlay URL carries this choice as `voice=1`. This is delayed speech recognition plus text-to-speech, not real-time voice conversion; browser support varies. It adds synthetic audio and does not replace or mute your normal TikTok microphone. Viewers will hear the generated voice only if your stream captures/routes the browser or desktop audio.
+Use **Test browser voice** to check local speech playback first. Then check **AI voice echo** on the setup page to have the browser recognize your final sentence and speak it back with its installed synthetic voice. The overlay URL carries this choice as `voice=1`. This is delayed speech recognition plus text-to-speech, not real-time voice conversion; browser support varies. It adds synthetic audio and does not replace or mute your normal TikTok microphone. Viewers will hear the generated voice only if your stream captures/routes the browser or desktop audio.
 
 This setting is off unless you opt in. Some browsers send recognition audio to their speech service; MDN documents this browser-dependent behavior and the limited availability of `SpeechRecognition` [Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API). The site itself does not save or upload the transcript or audio. Turn the checkbox off to stop recognition and speech playback.
 
