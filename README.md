@@ -17,7 +17,7 @@ The overlay URL is the same address with `?overlay=1` at the end. The setup page
 3. Click **Enable microphone** and allow microphone access to check the animation.
 4. Click **Copy overlay link**.
 5. In TikTok LIVE Studio, add a **Browser/Web source** and paste the copied URL.
-6. Use TikTok's **Interact** control for the Browser source, click **Enable mic for this source**, and allow microphone access in TikTok's embedded browser. This permission is separate from the setup tab; if TikTok Studio blocks mic access for web sources, the avatar cannot hear your mic there.
+6. The overlay requests microphone permission in its own browser-source context. If it needs a click, use TikTok's **Interact** control for the Browser source, click **Enable mic for this source**, and allow access there. This permission is separate from the setup tab; if TikTok Studio blocks mic access for web sources, the avatar cannot hear your mic there.
 7. Position and resize the source in your scene. Keep your usual TikTok microphone source enabled for the actual voice audio.
 
 The overlay reacts to microphone loudness. It does **not** make the picture speak with a generated voice, transcribe speech, or send microphone audio to TikTok. The site does not record or upload microphone audio.
@@ -28,7 +28,7 @@ The overlay reacts to microphone loudness. It does **not** make the picture spea
 
 ## What “best” means here
 
-The mic volume drives a simple animated mouth overlay; it is not AI facial animation. Adjust the horizontal and vertical sliders to line up the mouth with your image. The sensitivity slider controls how loudly you need to speak before the mouth moves. This is visual only: the site does not synthesize or replay a voice.
+Microphone volume drives a mouth overlay, and loud peaks enlarge the avatar's eyes. Adjust the mouth-position sliders and sensitivity on the setup page. This is visual-only animation, not AI facial animation: the site does not synthesize or replay a voice.
 
 ## Hosting and development
 
