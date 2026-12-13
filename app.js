@@ -2,7 +2,10 @@
   const $ = (id) => document.getElementById(id);
   const body = document.body;
   const isOverlay = new URLSearchParams(window.location.search).get('overlay') === '1';
-  if (isOverlay) body.classList.add('is-overlay');
+  if (isOverlay) {
+    body.classList.add('is-overlay');
+    document.documentElement.classList.add('is-overlay');
+  }
 
   const image = $('avatar-image');
   const overlayImage = $('overlay-image');
@@ -125,13 +128,15 @@
     previewState.textContent = enabled ? 'MIC ON' : 'MIC OFF';
     document.querySelector('.preview-badge').classList.toggle('active', enabled);
     const lowerMessage = message.toLowerCase();
-    const overlayStatus = lowerMessage.includes('denied')
-      ? 'MIC PERMISSION DENIED — ALLOW IT IN TIKTOK'
-      : lowerMessage.includes('https')
-        ? 'HTTPS REQUIRED'
-        : lowerMessage.includes('could not start') || lowerMessage.includes('not provide microphone')
-          ? 'MIC NOT AVAILABLE IN THIS SOURCE'
-          : 'MIC OFF · CLICK ENABLE';
+    const overlayStatus = lowerMessage.includes('denied') || lowerMessage.includes('blocked') || lowerMessage.includes('allow access')
+      ? 'MIC BLOCKED · ALLOW IN TIKTOK'
+      : lowerMessage.includes('https') || lowerMessage.includes('unavailable')
+        ? 'MIC UNAVAILABLE IN THIS SOURCE'
+        : lowerMessage.includes('no microphone')
+          ? 'NO MIC FOUND'
+          : lowerMessage.includes('busy')
+            ? 'MIC BUSY · CLOSE OTHER APPS'
+            : 'MIC OFF · CLICK ENABLE';
     overlayMicState.textContent = enabled ? 'MIC ON' : overlayStatus;
     overlayControls.classList.toggle('is-on', enabled);
   }
@@ -172,18 +177,20 @@
 
   async function startMic() {
     if (micStarting || mediaStream) return;
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setMicState(false, 'This browser does not provide microphone access. Use a secure HTTPS page.');
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setMicState(false, 'Microphone access is unavailable here. Open the HTTPS overlay in a browser source that supports mic permission.');
       return;
     }
     micStarting = true;
     try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-      });
+      // Create/resume audio in the button's click gesture so embedded browsers do not
+      // leave the analyser's AudioContext suspended by autoplay rules.
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       audioContext = new AudioContextClass();
       await audioContext.resume();
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
       analyser = audioContext.createAnalyser();
       analyser.fftSize = 1024;
       analyser.smoothingTimeConstant = 0.55;
@@ -199,8 +206,16 @@
       audioContext = null;
       analyser = null;
       sampleBuffer = null;
-      const denied = error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError';
-      setMicState(false, denied ? 'Microphone permission was denied. Allow it in browser/site settings, then retry.' : 'Could not start the microphone. Check that another app is not blocking it.');
+      const errorName = error?.name;
+      let message = 'Could not start the microphone. Check Windows microphone privacy and close other apps using it.';
+      if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError' || errorName === 'SecurityError') {
+        message = 'Microphone blocked. Allow access for this Link/browser source in TikTok and retry.';
+      } else if (errorName === 'NotFoundError' || errorName === 'DevicesNotFoundError') {
+        message = 'No microphone was found. Connect/select a mic, then retry.';
+      } else if (errorName === 'NotReadableError' || errorName === 'TrackStartError') {
+        message = 'The microphone is busy or blocked by Windows. Close other apps using it, then retry.';
+      }
+      setMicState(false, message);
     } finally {
       micStarting = false;
     }
@@ -238,9 +253,6 @@
 
   if (isOverlay) {
     document.title = 'TalkFrame — TikTok Browser Source';
-    setMicState(false, 'Click the in-source Enable mic button if permission is required.');
-    // Request permission in the browser-source context itself. If that context blocks prompts,
-    // the visible button remains available for TikTok's Interact mode.
-    void startMic();
+    setMicState(false, 'Click Enable mic in the browser source to request permission.');
   }
 })();
