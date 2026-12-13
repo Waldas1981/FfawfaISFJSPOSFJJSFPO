@@ -13,9 +13,12 @@
   const mouth = $('mouth');
   const overlayMouth = $('overlay-mouth');
   const stage = $('avatar-stage');
+  const avatarFrame = $('avatar-frame');
   const overlayAvatar = $('overlay-avatar');
   const overlayMode = $('overlay-mode');
   const moodState = $('mood-state');
+  const levelFills = document.querySelectorAll('.level-fill');
+  const levelValues = document.querySelectorAll('.level-value');
   const micButton = $('mic-button');
   const micLabel = $('mic-label');
   const micStatus = $('mic-status');
@@ -66,6 +69,18 @@
     input.style.background = `linear-gradient(90deg, #c4ff63 ${progress}%, rgba(196,255,99,.23) ${progress}%)`;
   }
 
+  function updateLevel(rms) {
+    const level = Math.max(0, Math.min(100, Math.round(rms * 400)));
+    for (const fill of levelFills) fill.style.width = `${level}%`;
+    for (const value of levelValues) value.textContent = `${level}%`;
+    const opacity = Math.min(.68, rms * 3.4);
+    const scale = 1 + Math.min(.18, rms * 1.1);
+    for (const target of [avatarFrame, overlayAvatar]) {
+      target.style.setProperty('--aura-opacity', String(opacity));
+      target.style.setProperty('--aura-scale', String(scale));
+    }
+  }
+
   function initialNumber(param, storageKey, fallback) {
     const urlValue = urlParams.get(param);
     const value = Number(urlValue ?? storage.get(storageKey, String(fallback)));
@@ -76,7 +91,9 @@
     const x = initialNumber('x', 'mouthX', 50);
     const y = initialNumber('y', 'mouthY', 27);
     const sensitivity = initialNumber('sensitivity', 'sensitivity', 35);
-    const background = urlParams.get('scene') === 'room' || (!isOverlay && storage.get('background', 'transparent') === 'room')
+    const linkedScene = urlParams.get('scene');
+    const savedScene = storage.get('sceneBackground', 'room');
+    const background = linkedScene === 'room' || (linkedScene !== 'transparent' && (isOverlay || savedScene === 'room'))
       ? 'room' : 'transparent';
     controls.x.value = String(x);
     controls.y.value = String(y);
@@ -119,7 +136,7 @@
     setSliderFill(controls.sensitivity);
   });
   controls.background.addEventListener('change', () => {
-    storage.set('background', controls.background.value);
+    storage.set('sceneBackground', controls.background.value);
     applySettings();
   });
 
@@ -189,6 +206,7 @@
       sum += centered * centered;
     }
     const rms = Math.sqrt(sum / sampleBuffer.length);
+    updateLevel(rms);
     const sensitivity = Number(controls.sensitivity.value) / 100;
     const threshold = 0.058 - sensitivity * 0.045;
     const screamThreshold = Math.max(.105, threshold * 2.8);
@@ -274,6 +292,7 @@
     sampleBuffer = null;
     frequencyBuffer = null;
     fierceFrames = 0;
+    updateLevel(0);
     setSpeaking(false);
     setMicState(false);
   }
@@ -291,8 +310,7 @@
     sourceUrl.searchParams.set('x', controls.x.value);
     sourceUrl.searchParams.set('y', controls.y.value);
     sourceUrl.searchParams.set('sensitivity', controls.sensitivity.value);
-    if (controls.background.value === 'room') sourceUrl.searchParams.set('scene', 'room');
-    else sourceUrl.searchParams.delete('scene');
+    sourceUrl.searchParams.set('scene', controls.background.value);
     try {
       await navigator.clipboard.writeText(sourceUrl.toString());
       notify('Overlay link copied with your mouth, sensitivity and background settings. Add it as a Link source in TikTok LIVE Studio.');

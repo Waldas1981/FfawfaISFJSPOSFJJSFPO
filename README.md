@@ -1,6 +1,6 @@
 # TalkFrame — Live Avatar for TikTok LIVE Studio
 
-A static browser-source avatar that reacts locally to microphone loudness: animated mouth, pixel-eye pops, a fierce expression for sustained loud/sharp tone, and an optional supplied gaming-room background. The overlay is transparent by default.
+A static browser-source avatar that reacts locally to microphone loudness: animated mouth, pixel-eye pops, a fierce expression for sustained loud/sharp tone, a live level meter, a pulsing cyan aura, and the supplied gaming-room background by default. Transparent mode remains available.
 
 ## Try it
 
@@ -12,13 +12,13 @@ The overlay URL is the same address with `?overlay=1` at the end. The setup page
 
 ## Use it in TikTok LIVE Studio
 
-1. Open the TalkFrame setup page in Chrome or Edge, choose your picture, set the mouth position, and pick **Transparent** or **My gaming room** for the scene background.
+1. Open the TalkFrame setup page in Chrome or Edge, choose your picture, set the mouth position, and keep the default **My gaming room** background or choose **Transparent**.
 2. Click **Enable microphone** on the setup page and allow access. This checks that the page and your computer can read mic volume.
 3. Click **Copy overlay link**. The link carries your mouth position, sensitivity, and background choice into TikTok.
 4. In LIVE Studio, choose **Add source → Link**, paste the overlay URL, and add it to your scene. TikTok calls a webpage source a **Link** source in its [source guide](https://www.tiktok.com/live/studio/help/article/Get-started-with-your-first-LIVE/Whats-a-source?lang=en).
 5. Select the Link source, choose **Interact** in LIVE Studio, then click the overlay's **Enable mic for this source** button and allow microphone access. This is a separate permission from your normal browser tab. The overlay deliberately waits for this click because embedded browsers often block permission/audio startup on page load.
 6. Talk and check that the mouth moves; shout briefly to test the enlarged pixel eyes. A sustained loud, bright tone adds angled fierce brows. Keep your normal TikTok microphone enabled in the Audio Mixer so viewers can hear you—the overlay only measures audio features locally.
-7. Position/resize the Link source in your scene. The background is transparent by default; selecting **My gaming room** includes the supplied room image behind the still-transparent character.
+7. Position/resize the Link source in your scene. The supplied room photo is on by default; choose **Transparent** on the setup page if you want only the character over your game.
 
 ### If it still does not animate in TikTok
 
@@ -36,7 +36,7 @@ Mouth/eye motion follows mic volume. The fierce-face cue uses a simple local lou
 
 ## Reactions and feature ideas
 
-- **Talking:** the mouth opens in proportion to mic volume.
+- **Talking:** the mouth opens in proportion to mic volume; a live level meter and cyan aura pulse with the sound.
 - **Loud peaks:** the image-style pixel eyes pop larger.
 - **Fierce tone:** sustained loudness plus bright/high-frequency energy draws angled red brows and a red eye glow. This is only a rough tone cue; it cannot know whether you're angry, excited, or just shouting.
 - **Scene choice:** use the supplied gaming-room photo or keep the stream source fully transparent.

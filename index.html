@@ -33,10 +33,10 @@
         <div class="select-row">
           <label for="scene-background">Overlay background</label>
           <select id="scene-background">
-            <option value="transparent">Transparent (character only)</option>
             <option value="room">My gaming room</option>
+            <option value="transparent">Transparent (character only)</option>
           </select>
-          <small>Choose the room to include your supplied background in the copied overlay link.</small>
+          <small>The room is on by default. Choose transparent if you want only the character over your game.</small>
         </div>
 
         <div class="slider-row">
@@ -67,7 +67,7 @@
             <img class="mood-brows" src="assets/angry-brows.svg" alt="" aria-hidden="true">
             <div class="mouth" id="mouth" aria-hidden="true"><span></span></div>
           </div>
-          <div class="stage-caption"><span class="sound-bars"><i></i><i></i><i></i><i></i></span><span id="stage-message">Your avatar appears here</span></div>
+          <div class="stage-caption"><span class="sound-bars"><i></i><i></i><i></i><i></i></span><span id="stage-message">Your avatar appears here</span><span class="audio-meter"><small>MIC</small><span class="meter-track"><i class="level-fill"></i></span><b class="level-value">0%</b></span></div>
         </div>
         <div class="source-card">
           <div><p class="eyebrow">TIKTOK LIVE STUDIO</p><h3>Use as a browser source</h3><p>The overlay needs its own mic permission. In the source preview, use <b>Interact</b>, click <b>Enable mic for this source</b>, and allow access. If no prompt appears, TikTok may be blocking mic capture for Link sources. Keep your normal TikTok mic source on for voice audio.</p></div>
@@ -89,6 +89,7 @@
     <div class="overlay-controls" id="overlay-controls">
       <button id="overlay-mic-button" type="button">Enable mic for this source</button>
       <span id="overlay-mic-state">MIC OFF · CLICK ENABLE</span>
+      <span class="audio-meter"><small>MIC</small><span class="meter-track"><i class="level-fill"></i></span><b class="level-value">0%</b></span>
     </div>
   </section>
 
