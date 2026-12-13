@@ -54,6 +54,9 @@
   let sampleBuffer = null;
   let frequencyBuffer = null;
   let fierceFrames = 0;
+  let noiseFloor = 0.003;
+  let silentFrames = 0;
+  let noSignalShown = false;
 
   function notify(message) {
     toast.textContent = message;
@@ -70,7 +73,7 @@
   }
 
   function updateLevel(rms) {
-    const level = Math.max(0, Math.min(100, Math.round(rms * 400)));
+    const level = Math.max(0, Math.min(100, Math.round(rms * 800)));
     for (const fill of levelFills) fill.style.width = `${level}%`;
     for (const value of levelValues) value.textContent = `${level}%`;
     const opacity = Math.min(.68, rms * 3.4);
@@ -175,7 +178,9 @@
           : lowerMessage.includes('busy')
             ? 'MIC BUSY · CLOSE OTHER APPS'
             : 'MIC OFF · CLICK ENABLE';
-    overlayMicState.textContent = enabled ? 'MIC ON' : overlayStatus;
+    overlayMicState.textContent = enabled
+      ? lowerMessage.includes('no mic level') ? 'MIC ON · NO LEVEL' : 'MIC ON'
+      : overlayStatus;
     overlayControls.classList.toggle('is-on', enabled);
   }
 
@@ -208,10 +213,19 @@
     const rms = Math.sqrt(sum / sampleBuffer.length);
     updateLevel(rms);
     const sensitivity = Number(controls.sensitivity.value) / 100;
-    const threshold = 0.058 - sensitivity * 0.045;
-    const screamThreshold = Math.max(.105, threshold * 2.8);
+    if (rms < noiseFloor * 2.2) noiseFloor = noiseFloor * .98 + rms * .02;
+    const threshold = Math.max(.007, (noiseFloor * 2.5 + .003) * (1.35 - sensitivity * .9));
+    const screamThreshold = Math.max(.06, threshold * 3.6);
     const speaking = rms > threshold;
     const screaming = rms > screamThreshold;
+    silentFrames = rms < .004 ? silentFrames + 1 : 0;
+    if (silentFrames >= 90 && !noSignalShown) {
+      noSignalShown = true;
+      setMicState(true, 'No mic level detected yet — check the source permission and selected input.');
+    } else if (speaking && noSignalShown) {
+      noSignalShown = false;
+      setMicState(true, 'Microphone signal detected — live reaction active.');
+    }
 
     // A lightweight local tone cue: loud speech with sustained high-frequency energy
     // reads as intense. It cannot reliably distinguish anger from excited shouting.
@@ -241,14 +255,19 @@
       return;
     }
     micStarting = true;
+    noiseFloor = 0.003;
+    silentFrames = 0;
+    noSignalShown = false;
     try {
       // Create/resume audio in the button's click gesture so embedded browsers do not
       // leave the analyser's AudioContext suspended by autoplay rules.
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       audioContext = new AudioContextClass();
       await audioContext.resume();
+      // This stream is only metered, never sent to speakers; avoid suppression/AGC
+      // flattening the level changes that drive the face.
       mediaStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
       });
       analyser = audioContext.createAnalyser();
       analyser.fftSize = 2048;
@@ -292,6 +311,8 @@
     sampleBuffer = null;
     frequencyBuffer = null;
     fierceFrames = 0;
+    silentFrames = 0;
+    noSignalShown = false;
     updateLevel(0);
     setSpeaking(false);
     setMicState(false);
@@ -303,6 +324,9 @@
   }
   micButton.addEventListener('click', toggleMic);
   overlayMicButton.addEventListener('click', toggleMic);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && audioContext?.state === 'suspended') audioContext.resume().catch(() => {});
+  });
 
   $('copy-link').addEventListener('click', async () => {
     const sourceUrl = new URL(window.location.href);
