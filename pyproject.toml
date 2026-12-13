@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lesslag"
+version = "1.0.0"
+description = "LessLag: offline Minecraft base finder (signs, storage, farms, ores, players) with freecam-style map. Zero dependencies."
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "LessLag contributors" }]
+
+[project.scripts]
+lesslag = "lesslag.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["lesslag*"]

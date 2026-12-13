@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+lesslag-demo-world/
+lesslag-report.html
+report.html
+report.json
+minimap.png
+*.html
+!docs/**/*.html
+.DS_Store
