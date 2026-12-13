@@ -87,3 +87,46 @@ class TestScoring(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEvidenceTiers(unittest.TestCase):
+    """Regression: cave noise must never be reported as a base.
+
+    A torch-lit ravine with exposed ore and lava used to score 70 and be
+    labelled "likely base", burying the real bases in the results.
+    """
+
+    def test_cave_noise_is_not_a_base(self):
+        nbt = _chunk(0, 0, [_section(4, ["stone", "torch", "coal_ore", "lava"],
+                                     [3300, 60, 150, 20])], [])
+        s = score_chunk(_info(nbt))
+        self.assertEqual(s.verdict, "natural/terrain")
+        self.assertNotIn(s.verdict, ("likely base", "possible base"))
+        self.assertTrue(any("cave" in r.lower() or "player-made" in r.lower()
+                            for r in s.reasons))
+
+    def test_lava_lake_is_not_a_base(self):
+        nbt = _chunk(0, 0, [_section(-5, ["stone", "lava"], [3000, 1000])], [])
+        s = score_chunk(_info(nbt))
+        self.assertNotIn(s.verdict, ("likely base", "possible base"))
+
+    def test_single_deep_chest_is_still_found(self):
+        nbt = _chunk(0, 0, [_section(-4, ["deepslate", "chest"], [4090, 1])],
+                     [_chest(8, -58, 8)])
+        s = score_chunk(_info(nbt))
+        self.assertEqual(s.verdict, "possible base")
+        self.assertTrue(s.is_hidden_bedrock)
+
+    def test_fast_mode_never_claims_cave_noise(self):
+        nbt = _chunk(0, 0, [_section(4, ["stone", "torch", "coal_ore", "lava"],
+                                     [3300, 60, 150, 20])], [])
+        s = score_chunk(_info(nbt, fast=True), fast=True)
+        self.assertNotIn(s.verdict, ("likely base", "possible base"))
+
+    def test_fast_mode_finds_a_real_base(self):
+        nbt = _chunk(0, 0, [_section(4, ["stone", "chest", "furnace", "wheat",
+                                         "farmland", "oak_planks"],
+                                     [4000, 2, 2, 12, 12, 40])],
+                     [_sign(8, 66, 8, "home")])
+        s = score_chunk(_info(nbt, fast=True), fast=True)
+        self.assertIn(s.verdict, ("possible base", "likely base"))

@@ -108,17 +108,22 @@ function draw(){{
     ctx.stroke();
   }}
   for(const f of DATA.findings){{
-    if(f.score<25 && !on('f-base')) continue;
+    const real = f.verdict==='likely base'||f.verdict==='possible base';
+    const noise = f.verdict==='natural/terrain';
+    // Cave/terrain noise is hidden unless the user asks for ores.
+    if(noise && !(on('f-ore') && f.score>=25)) continue;
+    if(!noise && !real && f.score<25 && !on('f-base')) continue;
     const [sx,sz]=w2s(f.center_x,f.center_z);
     if(sx<-40||sz<-40||sx>canvas.width+40||sz>canvas.height+40) continue;
-    let color='#58a6ff';
+    let color='#8b949e';
     if(f.is_hidden_bedrock) color='#f85149';
     else if(f.is_stash) color='#d29922';
-    else if(f.score>=50) color='#3fb950';
-    else if(f.score>=25) color='#58a6ff'; else color='#8b949e';
+    else if(f.verdict==='likely base') color='#3fb950';
+    else if(f.verdict==='possible base') color='#58a6ff';
+    else if(noise) color='#484f58';
     if(f.is_hidden_bedrock && !on('f-bedrock')) continue;
     if(f.is_stash && !on('f-stash')) continue;
-    if(!f.is_stash && !f.is_hidden_bedrock && !on('f-base')) continue;
+    if(!f.is_stash && !f.is_hidden_bedrock && !real && !on('f-base')) continue;
     ctx.fillStyle=color;ctx.beginPath();ctx.arc(sx,sz,Math.max(4,Math.min(14,f.score/6)),0,7);ctx.fill();
     ctx.fillStyle='#e6edf3';ctx.font='11px system-ui';ctx.fillText(f.score,sx+8,sz+4);
     if(f.signs.length && on('f-sign')){{ctx.fillStyle='#f778ba';ctx.fillRect(sx-3,sz-16,6,6);}}

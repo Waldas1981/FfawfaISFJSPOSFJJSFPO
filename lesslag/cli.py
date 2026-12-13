@@ -72,9 +72,12 @@ def _scan(world: str, args) -> int:
         if len(result.errors) > 10:
             print(f"  ... and {len(result.errors) - 10} more (see JSON report)")
 
-    top = result.sorted_scores()[:20]
+    ranked = result.sorted_scores()
+    # Cave/terrain noise is not a finding: keep it out of the headline list.
+    top = [s for s in ranked if s.verdict not in ("natural/terrain",)][:20]
+    noise = sum(1 for s in ranked if s.verdict == "natural/terrain")
     if not top:
-        print("No findings above the threshold. Try --min-score 0, "
+        print("No bases found above the threshold. Try --min-score 0, "
               "or check the world path.")
     else:
         print(f"\nTop {len(top)} finding(s):")
@@ -84,6 +87,9 @@ def _scan(world: str, args) -> int:
                   f"center {s.center_x},{s.center_z}")
             for r in s.reasons[:3]:
                 print(f"      - {r}")
+    if noise:
+        print(f"\n({noise} natural/cave chunk(s) scored but not a base - "
+              f"see the JSON report if you want them)")
 
     try:
         write_html(result, args.output, title=os.path.basename(os.path.abspath(world)))

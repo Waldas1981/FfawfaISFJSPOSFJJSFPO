@@ -174,6 +174,25 @@ HIDDEN_BEDROCK_Y = -40
 STASH_MIN_CONTAINERS = 3
 STASH_MAX_BUILDING = 5
 
+# Evidence tiers: cave noise (torches, water, exposed ore) can pile up points
+# but is never proof a player built anything. A "possible base" needs at
+# least one *player-made* block; a "likely base" needs real craftsmanship.
+STRONG_CATEGORIES = ("sign", "container", "workstation")
+CRAFTED_CATEGORIES = ("building", "farm", "marker")
+# Occur naturally too: useful signal, never proof of a player.
+NATURAL_CATEGORIES = ("shaft", "light", "ore")
+POSSIBLE_MIN_PLAYER = 1    # 1+ player-made block -> possible base
+LIKELY_MIN_PLAYER = 4      # 4+ player-made blocks -> likely base (with score)
+
 # Score bands (same idea as public finders: hint, not guarantee).
 LIKELY_BASE = 50
 POSSIBLE_BASE = 25
+
+# --fast only knows a block type *exists* in a chunk, not how many there are.
+# Give each present category a notional count so a chunk with many distinct
+# player-made block types still outranks plain cave noise.
+FAST_PRESENCE_COUNT = {
+    "sign": 1, "container": 3, "workstation": 2, "marker": 2,
+    "farm": 3, "shaft": 1, "building": 4, "light": 1, "ore": 1,
+}
+FAST_PRESENCE_CAP = 3      # distinct block types per category that count

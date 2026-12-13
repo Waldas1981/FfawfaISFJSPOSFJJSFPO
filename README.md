@@ -75,10 +75,30 @@ Plus two special flags:
   there). +20 bonus. LessLag *detects* bedrock-hidden bases in world files;
   it does not need to disguise anything because it never connects to a server.
 
-**Verdicts:** score ≥ 50 = *likely base*, ≥ 25 = *possible base*, > 0 =
-*weak hint*. Scores are **hints, not guarantees** — old or raided bases still
-score. Always go and look, and trust chunks where several categories come
-together over one big number.
+**Verdicts — score alone is not enough.** A torch-lit ravine with exposed ore
+and a lava lake can hit 70 points without a player ever placing a block, so
+LessLag requires real player-made evidence before calling anything a base:
+
+| Verdict | Requires |
+|---|---|
+| **likely base** | score ≥ 50 **and** ≥4 player-made blocks (or any sign / container / workstation), **or** score ≥ 65 with ≥2 crafted categories |
+| **possible base** | score ≥ 25 with ≥1 player-made block, or any hidden/stash container |
+| **weak hint** | some evidence, score < 25 |
+| **natural/terrain** | big score, **zero** player-made blocks — cave/geyser/lava noise. Never reported as a base |
+
+"Player-made" = signs, containers, workstations, building blocks, farm blocks,
+markers. Shaft blocks, light and ore add points but occur naturally, so they
+can never make a base on their own (they are labelled `(natural possible)` in
+the reasons). Ranking puts real evidence above raw score, and the CLI list and
+HTML map hide `natural/terrain` chunks unless you ask for ores.
+
+Scores are **hints, not guarantees** — old or raided bases still score. Always
+go and look, and trust chunks where several categories come together over one
+big number.
+
+**`--fast`** only knows a block *type* is present, not how many, so it can
+never say *likely base*: it caps at *possible base* and is ~9× faster. Useful
+for a first pass over a big world; re-scan candidates without `--fast`.
 
 ## Features mapped to the request
 
@@ -94,7 +114,8 @@ together over one big number.
   means the server is never involved.
 - **LessLag** → zero deps, streaming, `--fast` mode, no per-frame cost
   (it is not running in your game at all).
-- **Can't break** → see *Robustness* below + 28 tests, including corrupt-file tests.
+- **Can't break** → see *Robustness* below + 35 tests, including corrupt-file,
+  cave-noise and fuzz-style tests.
 
 ## Outputs
 
@@ -113,14 +134,17 @@ together over one big number.
   layouts, plus pre-1.13 numeric blocks for known scoring blocks; unknown
   blocks are ignored.
 - Overworld + Nether (`DIM-1`) + End (`DIM1`) region folders.
-- Tests: `python3 -m unittest discover -s tests -v` (28 tests).
+- Tests: `python3 -m unittest discover -s tests -v` (35 tests).
 
 ## Limitations
 
 - Needs **world files on disk**. It cannot see a live server's hidden blocks
   (no server sends you its full world — that is the point).
-- Scores are heuristics. Natural structures (geodes, temples, spawners) can
-  produce weak hints; the report always shows *why* a chunk scored.
+- Scores are heuristics. Natural structures still score points; they are
+  reported as `natural/terrain` rather than a base, and the reasons always
+  show *why* a chunk scored.
+- `--fast` cannot count blocks, so it under-rates small stashes and never
+  claims *likely base*. Deep scan when you want certainty.
 - Pre-1.13 worlds are counted only for known block ids; sign/container
   block-entities still work.
 

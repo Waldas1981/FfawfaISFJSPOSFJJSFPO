@@ -114,3 +114,50 @@ class TestEndToEnd(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestNoiseDoesNotBuryRealBases(unittest.TestCase):
+    def test_real_bases_rank_above_cave_noise(self):
+        from lesslag.demo import _chunk, _section, _sign, _chest, _write_region
+        with tempfile.TemporaryDirectory() as d:
+            world = os.path.join(d, "world")
+            os.makedirs(os.path.join(world, "region"))
+            chunks = {}
+            for cx in range(6):
+                for cz in range(6):
+                    chunks[(cx, cz)] = _chunk(
+                        cx, cz, [_section(4, ["stone", "torch", "coal_ore", "lava"],
+                                          [3300, 60, 150, 20])], [])
+            chunks[(20, 20)] = _chunk(
+                20, 20, [_section(4, ["stone", "chest", "furnace", "wheat",
+                                      "farmland", "oak_planks"],
+                                  [4000, 2, 2, 12, 12, 40])],
+                [_sign(-620, 66, -620, "home")])
+            chunks[(40, 40)] = _chunk(
+                40, 40, [_section(-4, ["deepslate", "chest"], [4090, 1])],
+                [_chest(-1280, -60, -1280)])
+            _write_region(os.path.join(world, "region", "r.0.0.mca"), chunks)
+            result = scan_world(world)
+            top = result.sorted_scores()
+            self.assertEqual((top[0].chunk_x, top[0].chunk_z), (20, 20))
+            self.assertEqual((top[1].chunk_x, top[1].chunk_z), (40, 40))
+            self.assertEqual(top[0].verdict, "likely base")
+            # Every remaining finding is genuine evidence, not cave noise.
+            for s in top[2:]:
+                self.assertNotIn(s.verdict, ("likely base", "possible base"))
+
+    def test_fast_scan_survives_a_noisy_world(self):
+        from lesslag.demo import _chunk, _section, _write_region
+        with tempfile.TemporaryDirectory() as d:
+            world = os.path.join(d, "world")
+            os.makedirs(os.path.join(world, "region"))
+            chunks = {}
+            for cx in range(4):
+                for cz in range(4):
+                    chunks[(cx, cz)] = _chunk(
+                        cx, cz, [_section(4, ["stone", "torch", "coal_ore"],
+                                          [3300, 60, 150])], [])
+            _write_region(os.path.join(world, "region", "r.0.0.mca"), chunks)
+            result = scan_world(world, fast=True)
+            self.assertEqual(result.chunks_scanned, 16)
+            self.assertFalse(result.errors)
