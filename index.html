@@ -17,7 +17,7 @@
     <section class="intro">
       <p class="eyebrow">YOUR VOICE, YOUR CHARACTER</p>
       <h1>Make a picture<br><span>move when you speak.</span></h1>
-      <p class="lede">Choose an avatar, allow microphone access, and use the overlay link in TikTok LIVE Studio. Your voice stays in your browser; this page only uses its volume to animate the mouth.</p>
+      <p class="lede">Choose an avatar, allow microphone access, and use the overlay link in TikTok LIVE Studio. The transparent overlay uses mic volume to animate the mouth and make the character’s own pixel-style eyes grow on loud peaks.</p>
     </section>
 
     <section class="workspace" aria-label="Avatar controls and preview">
@@ -53,13 +53,13 @@
         <div class="avatar-stage" id="avatar-stage">
           <div class="avatar-frame" id="avatar-frame">
             <img id="avatar-image" src="assets/avatar.png" alt="2D illustration of your Minecraft character">
-            <div class="eye-pop" aria-hidden="true"><span class="eye"></span><span class="eye"></span></div>
+            <img class="eye-pop" src="assets/eye-pop.svg" alt="" aria-hidden="true">
             <div class="mouth" id="mouth" aria-hidden="true"><span></span></div>
           </div>
           <div class="stage-caption"><span class="sound-bars"><i></i><i></i><i></i><i></i></span><span id="stage-message">Your avatar appears here</span></div>
         </div>
         <div class="source-card">
-          <div><p class="eyebrow">TIKTOK LIVE STUDIO</p><h3>Use as a browser source</h3><p>TikTok uses a separate mic permission. Interact with this Browser source, click <b>Enable mic for this source</b>, then allow microphone access. Keep your normal TikTok mic source on for voice audio.</p></div>
+          <div><p class="eyebrow">TIKTOK LIVE STUDIO</p><h3>Use as a browser source</h3><p>The overlay needs its own mic permission. In the source preview, use <b>Interact</b>, click <b>Enable mic for this source</b>, and allow access. If no prompt appears, TikTok may be blocking mic capture for Link sources. Keep your normal TikTok mic source on for voice audio.</p></div>
           <button class="copy-button" id="copy-link" type="button">Copy overlay link</button>
         </div>
       </section>
@@ -71,7 +71,7 @@
   <section class="overlay-mode" id="overlay-mode" aria-label="TikTok avatar browser source">
     <div class="overlay-avatar" id="overlay-avatar">
       <img id="overlay-image" src="assets/avatar.png" alt="Talking Minecraft character">
-      <div class="eye-pop" aria-hidden="true"><span class="eye"></span><span class="eye"></span></div>
+      <img class="eye-pop" src="assets/eye-pop.svg" alt="" aria-hidden="true">
       <div class="mouth" id="overlay-mouth" aria-hidden="true"><span></span></div>
     </div>
     <div class="overlay-controls" id="overlay-controls">

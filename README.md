@@ -12,13 +12,21 @@ The overlay URL is the same address with `?overlay=1` at the end. The setup page
 
 ## Use it in TikTok LIVE Studio
 
-1. Open the TalkFrame setup page in a browser.
-2. Choose a picture and adjust the mouth position sliders.
-3. Click **Enable microphone** and allow microphone access to check the animation.
-4. Click **Copy overlay link**.
-5. In TikTok LIVE Studio, add a **Browser/Web source** and paste the copied URL.
-6. The overlay requests microphone permission in its own browser-source context. If it needs a click, use TikTok's **Interact** control for the Browser source, click **Enable mic for this source**, and allow access there. This permission is separate from the setup tab; if TikTok Studio blocks mic access for web sources, the avatar cannot hear your mic there.
-7. Position and resize the source in your scene. Keep your usual TikTok microphone source enabled for the actual voice audio.
+1. Open the TalkFrame setup page in Chrome or Edge, choose your picture, and adjust the mouth position.
+2. Click **Enable microphone** on the setup page and allow access. This checks that the page and your computer can read mic volume.
+3. Click **Copy overlay link**.
+4. In LIVE Studio, choose **Add source → Link**, paste the overlay URL, and add it to your scene. TikTok calls a webpage source a **Link** source in its [source guide](https://www.tiktok.com/live/studio/help/article/Get-started-with-your-first-LIVE/Whats-a-source?lang=en).
+5. Select the Link source, choose **Interact** in LIVE Studio, then click the overlay's **Enable mic for this source** button and allow microphone access. This is a separate permission from your normal browser tab. The overlay deliberately waits for this click because embedded browsers often block permission/audio startup on page load.
+6. Talk and check that the mouth moves; shout briefly to test the enlarged pixel eyes. Keep your normal TikTok microphone enabled in the Audio Mixer so viewers can hear you—the overlay only measures volume.
+7. Position/resize the Link source in your scene. The page and avatar are transparent; only the character and the temporary mic-enable control should be visible.
+
+### If it still does not animate in TikTok
+
+- First open the overlay URL in Chrome/Edge and click **Enable mic for this source**. If it works there but not in LIVE Studio, the likely problem is LIVE Studio's embedded Link-source microphone permission, not the image/animation. TikTok documents Link as a webpage source, but its public help does not promise that Link sources can access a microphone.
+- In LIVE Studio, use **Interact** and click the button inside the source—not the Audio Mixer mic button. Look for a permission prompt and choose **Allow**. If you previously blocked it, reset/allow the source permission in TikTok/Windows and reload the Link source.
+- In Windows, open **Settings → Privacy & security → Microphone** and turn on **Microphone access**, **Let apps access your microphone**, and **Let desktop apps access your microphone**. Close/reopen LIVE Studio after changing these settings.
+- If the page says mic unavailable or no prompt ever appears, LIVE Studio may not expose mic capture to its Link source on your version/account. There is no website-side fix for a permission that the embedded app does not provide. Continue using the regular TikTok mic for speech; try a supported browser-source host/workflow if you need the avatar animation.
+- The GitHub Pages site is HTTPS, which is required for browser microphone access. The browser also requires explicit user permission; see [MDN's getUserMedia requirements](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia).
 
 The overlay reacts to microphone loudness. It does **not** make the picture speak with a generated voice, transcribe speech, or send microphone audio to TikTok. The site does not record or upload microphone audio.
 
