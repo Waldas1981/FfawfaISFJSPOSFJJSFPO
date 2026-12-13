@@ -1,7 +1,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const body = document.body;
-  const isOverlay = new URLSearchParams(window.location.search).get('overlay') === '1';
+  const urlParams = new URLSearchParams(window.location.search);
+  const isOverlay = urlParams.get('overlay') === '1';
   if (isOverlay) {
     body.classList.add('is-overlay');
     document.documentElement.classList.add('is-overlay');
@@ -13,6 +14,8 @@
   const overlayMouth = $('overlay-mouth');
   const stage = $('avatar-stage');
   const overlayAvatar = $('overlay-avatar');
+  const overlayMode = $('overlay-mode');
+  const moodState = $('mood-state');
   const micButton = $('mic-button');
   const micLabel = $('mic-label');
   const micStatus = $('mic-status');
@@ -24,7 +27,8 @@
   const controls = {
     x: $('mouth-x'),
     y: $('mouth-y'),
-    sensitivity: $('sensitivity')
+    sensitivity: $('sensitivity'),
+    background: $('scene-background')
   };
 
   const storage = {
@@ -45,6 +49,8 @@
   let analyser = null;
   let frame = 0;
   let sampleBuffer = null;
+  let frequencyBuffer = null;
+  let fierceFrames = 0;
 
   function notify(message) {
     toast.textContent = message;
@@ -60,16 +66,27 @@
     input.style.background = `linear-gradient(90deg, #c4ff63 ${progress}%, rgba(196,255,99,.23) ${progress}%)`;
   }
 
+  function initialNumber(param, storageKey, fallback) {
+    const urlValue = urlParams.get(param);
+    const value = Number(urlValue ?? storage.get(storageKey, String(fallback)));
+    return Number.isFinite(value) ? value : fallback;
+  }
+
   function applySettings() {
-    const x = Number(storage.get('mouthX', '50'));
-    const y = Number(storage.get('mouthY', '27'));
-    const sensitivity = Number(storage.get('sensitivity', '35'));
+    const x = initialNumber('x', 'mouthX', 50);
+    const y = initialNumber('y', 'mouthY', 27);
+    const sensitivity = initialNumber('sensitivity', 'sensitivity', 35);
+    const background = urlParams.get('scene') === 'room' || (!isOverlay && storage.get('background', 'transparent') === 'room')
+      ? 'room' : 'transparent';
     controls.x.value = String(x);
     controls.y.value = String(y);
     controls.sensitivity.value = String(sensitivity);
+    controls.background.value = background;
     $('mouth-x-label').textContent = `${x}%`;
     $('mouth-y-label').textContent = `${y}%`;
     $('sensitivity-label').textContent = `${sensitivity}%`;
+    stage.classList.toggle('has-room-background', background === 'room');
+    overlayMode.classList.toggle('has-room-background', background === 'room');
     for (const target of [stage, overlayAvatar]) {
       target.style.setProperty('--mouth-x', `${x}%`);
       target.style.setProperty('--mouth-y', `${y}%`);
@@ -78,7 +95,7 @@
       mouthElement.style.left = `${x}%`;
       mouthElement.style.top = `${y}%`;
     }
-    for (const input of Object.values(controls)) setSliderFill(input);
+    for (const input of [controls.x, controls.y, controls.sensitivity]) setSliderFill(input);
   }
 
   const savedImage = storage.get('avatarImage', '');
@@ -100,6 +117,10 @@
     storage.set('sensitivity', controls.sensitivity.value);
     $('sensitivity-label').textContent = `${controls.sensitivity.value}%`;
     setSliderFill(controls.sensitivity);
+  });
+  controls.background.addEventListener('change', () => {
+    storage.set('background', controls.background.value);
+    applySettings();
   });
 
   $('avatar-file').addEventListener('change', (event) => {
@@ -141,22 +162,27 @@
     overlayControls.classList.toggle('is-on', enabled);
   }
 
-  function setSpeaking(speaking, openness = 0.7, screaming = false) {
-    stage.classList.toggle('speaking', speaking);
-    overlayAvatar.classList.toggle('speaking', speaking);
-    stage.classList.toggle('screaming', screaming);
-    overlayAvatar.classList.toggle('screaming', screaming);
+  function setSpeaking(speaking, openness = 0.7, screaming = false, fierce = false) {
+    for (const target of [stage, overlayAvatar]) {
+      target.classList.toggle('speaking', speaking);
+      target.classList.toggle('screaming', screaming);
+      target.classList.toggle('mood-angry', fierce);
+    }
+    moodState.textContent = fierce ? 'FIERCE' : screaming ? 'HYPED' : speaking ? 'TALKING' : 'CALM';
+    moodState.classList.toggle('is-fierce', fierce);
     const scale = String(Math.max(.18, Math.min(1.3, openness)));
     mouth.style.setProperty('--mouth-open', scale);
     overlayMouth.style.setProperty('--mouth-open', scale);
-    $('stage-message').textContent = screaming
-      ? 'LOUD VOICE — eyes pop!'
-      : speaking ? 'Speaking detected' : (mediaStream ? 'Listening for your voice' : 'Your avatar appears here');
+    $('stage-message').textContent = fierce
+      ? 'INTENSE TONE — fierce eyes!'
+      : screaming ? 'LOUD VOICE — eyes pop!'
+        : speaking ? 'Speaking detected' : (mediaStream ? 'Listening for your voice' : 'Your avatar appears here');
   }
 
   function animateMic() {
-    if (!analyser || !sampleBuffer) return;
+    if (!analyser || !sampleBuffer || !frequencyBuffer) return;
     analyser.getByteTimeDomainData(sampleBuffer);
+    analyser.getByteFrequencyData(frequencyBuffer);
     let sum = 0;
     for (const value of sampleBuffer) {
       const centered = (value - 128) / 128;
@@ -168,10 +194,25 @@
     const screamThreshold = Math.max(.105, threshold * 2.8);
     const speaking = rms > threshold;
     const screaming = rms > screamThreshold;
+
+    // A lightweight local tone cue: loud speech with sustained high-frequency energy
+    // reads as intense. It cannot reliably distinguish anger from excited shouting.
+    let weightedFrequency = 0;
+    let totalEnergy = 0;
+    const maxBin = Math.min(frequencyBuffer.length, Math.floor(5000 * analyser.fftSize / audioContext.sampleRate));
+    for (let bin = 2; bin < maxBin; bin += 1) {
+      const energy = frequencyBuffer[bin];
+      weightedFrequency += energy * bin * audioContext.sampleRate / analyser.fftSize;
+      totalEnergy += energy;
+    }
+    const spectralBrightness = totalEnergy ? weightedFrequency / totalEnergy : 0;
+    const forceful = rms > Math.max(.065, threshold * 1.65) && spectralBrightness > 1100;
+    fierceFrames = forceful ? Math.min(24, fierceFrames + 1) : Math.max(0, fierceFrames - 2);
+    const fierce = fierceFrames >= 16;
     const openness = screaming
       ? Math.min(1.3, .95 + (rms - screamThreshold) * 2.5)
       : speaking ? Math.min(1, .24 + (rms - threshold) * 9) : .14;
-    setSpeaking(speaking, openness, screaming);
+    setSpeaking(speaking, openness, screaming, fierce);
     frame = requestAnimationFrame(animateMic);
   }
 
@@ -192,10 +233,11 @@
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
       });
       analyser = audioContext.createAnalyser();
-      analyser.fftSize = 1024;
+      analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.55;
       audioContext.createMediaStreamSource(mediaStream).connect(analyser);
       sampleBuffer = new Uint8Array(analyser.fftSize);
+      frequencyBuffer = new Uint8Array(analyser.frequencyBinCount);
       setMicState(true);
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(animateMic);
@@ -206,6 +248,7 @@
       audioContext = null;
       analyser = null;
       sampleBuffer = null;
+      frequencyBuffer = null;
       const errorName = error?.name;
       let message = 'Could not start the microphone. Check Windows microphone privacy and close other apps using it.';
       if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError' || errorName === 'SecurityError') {
@@ -229,6 +272,8 @@
     audioContext = null;
     analyser = null;
     sampleBuffer = null;
+    frequencyBuffer = null;
+    fierceFrames = 0;
     setSpeaking(false);
     setMicState(false);
   }
@@ -243,9 +288,14 @@
   $('copy-link').addEventListener('click', async () => {
     const sourceUrl = new URL(window.location.href);
     sourceUrl.searchParams.set('overlay', '1');
+    sourceUrl.searchParams.set('x', controls.x.value);
+    sourceUrl.searchParams.set('y', controls.y.value);
+    sourceUrl.searchParams.set('sensitivity', controls.sensitivity.value);
+    if (controls.background.value === 'room') sourceUrl.searchParams.set('scene', 'room');
+    else sourceUrl.searchParams.delete('scene');
     try {
       await navigator.clipboard.writeText(sourceUrl.toString());
-      notify('Overlay link copied. Add it as a Browser/Web source in TikTok LIVE Studio.');
+      notify('Overlay link copied with your mouth, sensitivity and background settings. Add it as a Link source in TikTok LIVE Studio.');
     } catch {
       window.prompt('Copy this browser-source URL:', sourceUrl.toString());
     }
