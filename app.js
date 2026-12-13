@@ -37,6 +37,7 @@
 
   let toastTimer;
   let mediaStream = null;
+  let micStarting = false;
   let audioContext = null;
   let analyser = null;
   let frame = 0;
@@ -135,13 +136,17 @@
     overlayControls.classList.toggle('is-on', enabled);
   }
 
-  function setSpeaking(speaking, openness = 0.7) {
+  function setSpeaking(speaking, openness = 0.7, screaming = false) {
     stage.classList.toggle('speaking', speaking);
     overlayAvatar.classList.toggle('speaking', speaking);
-    const scale = String(Math.max(.18, Math.min(1, openness)));
+    stage.classList.toggle('screaming', screaming);
+    overlayAvatar.classList.toggle('screaming', screaming);
+    const scale = String(Math.max(.18, Math.min(1.3, openness)));
     mouth.style.setProperty('--mouth-open', scale);
     overlayMouth.style.setProperty('--mouth-open', scale);
-    $('stage-message').textContent = speaking ? 'Speaking detected' : (mediaStream ? 'Listening for your voice' : 'Your avatar appears here');
+    $('stage-message').textContent = screaming
+      ? 'LOUD VOICE — eyes pop!'
+      : speaking ? 'Speaking detected' : (mediaStream ? 'Listening for your voice' : 'Your avatar appears here');
   }
 
   function animateMic() {
@@ -155,16 +160,23 @@
     const rms = Math.sqrt(sum / sampleBuffer.length);
     const sensitivity = Number(controls.sensitivity.value) / 100;
     const threshold = 0.058 - sensitivity * 0.045;
+    const screamThreshold = Math.max(.105, threshold * 2.8);
     const speaking = rms > threshold;
-    setSpeaking(speaking, speaking ? Math.min(1, 0.24 + (rms - threshold) * 9) : .14);
+    const screaming = rms > screamThreshold;
+    const openness = screaming
+      ? Math.min(1.3, .95 + (rms - screamThreshold) * 2.5)
+      : speaking ? Math.min(1, .24 + (rms - threshold) * 9) : .14;
+    setSpeaking(speaking, openness, screaming);
     frame = requestAnimationFrame(animateMic);
   }
 
   async function startMic() {
+    if (micStarting || mediaStream) return;
     if (!navigator.mediaDevices?.getUserMedia) {
       setMicState(false, 'This browser does not provide microphone access. Use a secure HTTPS page.');
       return;
     }
+    micStarting = true;
     try {
       mediaStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
@@ -181,8 +193,16 @@
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(animateMic);
     } catch (error) {
+      if (mediaStream) mediaStream.getTracks().forEach((track) => track.stop());
+      mediaStream = null;
+      if (audioContext && audioContext.state !== 'closed') audioContext.close().catch(() => {});
+      audioContext = null;
+      analyser = null;
+      sampleBuffer = null;
       const denied = error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError';
       setMicState(false, denied ? 'Microphone permission was denied. Allow it in browser/site settings, then retry.' : 'Could not start the microphone. Check that another app is not blocking it.');
+    } finally {
+      micStarting = false;
     }
   }
 
@@ -218,6 +238,9 @@
 
   if (isOverlay) {
     document.title = 'TalkFrame — TikTok Browser Source';
-    setMicState(false, 'Click Enable mic to animate from this browser source’s microphone.');
+    setMicState(false, 'Click the in-source Enable mic button if permission is required.');
+    // Request permission in the browser-source context itself. If that context blocks prompts,
+    // the visible button remains available for TikTok's Interact mode.
+    void startMic();
   }
 })();
