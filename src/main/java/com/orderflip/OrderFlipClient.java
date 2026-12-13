@@ -19,8 +19,7 @@ public final class OrderFlipClient implements ClientModInitializer {
     );
     private static final KeyMapping OPEN_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.orderflip.open",
-            InputConstants.Type.KEYBOARD,
-            InputConstants.KEY_LEFT_BRACKET,
+            InputConstants.getKey("key.keyboard.left.bracket"),
             CATEGORY
     ));
 
@@ -32,18 +31,18 @@ public final class OrderFlipClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (OPEN_KEY.consumeClick()) {
                 if (client.player == null) continue;
-                if (client.screen instanceof FlipScoutScreen) {
-                    client.setScreen(null);
+                if (client.gui.screen() instanceof FlipScoutScreen) {
+                    client.gui.setScreen(null);
                 } else {
                     captureVisibleMarket(client, nextCapture);
-                    client.setScreen(new FlipScoutScreen(BOOK));
+                    client.gui.setScreen(new FlipScoutScreen(BOOK));
                 }
             }
         });
     }
 
     private static void captureVisibleMarket(Minecraft client, MarketBook.Side side) {
-        if (!(client.screen instanceof AbstractContainerScreen<?> containerScreen)) return;
+        if (!(client.gui.screen() instanceof AbstractContainerScreen<?> containerScreen)) return;
         int captured = 0;
         for (var slot : containerScreen.getMenu().slots) {
             ItemStack stack = slot.getItem();
