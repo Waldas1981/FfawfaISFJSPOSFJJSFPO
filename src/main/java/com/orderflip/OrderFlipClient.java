@@ -19,7 +19,7 @@ public final class OrderFlipClient implements ClientModInitializer {
     );
     private static final KeyMapping OPEN_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.orderflip.open",
-            InputConstants.getKey("key.keyboard.left.bracket"),
+            InputConstants.getKey("key.keyboard.left.bracket").getValue(),
             CATEGORY
     ));
 
