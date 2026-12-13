@@ -17,7 +17,7 @@
     <section class="intro">
       <p class="eyebrow">YOUR VOICE, YOUR CHARACTER</p>
       <h1>Make a picture<br><span>move when you speak.</span></h1>
-      <p class="lede">Choose an avatar, pick transparent or your gaming-room backdrop, then add the link to TikTok LIVE Studio. Mic volume moves the mouth, loud peaks widen the pixel eyes, and sustained sharp, loud tone adds a fierce brow expression.</p>
+      <p class="lede">Choose an avatar and backdrop, then add it to TikTok LIVE Studio. Your voice animates the face, while follow and gift events can throw items at the character.</p>
     </section>
 
     <section class="workspace" aria-label="Avatar controls and preview">
@@ -53,9 +53,26 @@
         </div>
         <p class="tone-note">Fierce eyes react to sustained loud, sharp sound—not spoken words. Excited shouting can look fierce too.</p>
 
+        <section class="chat-throw-panel" aria-label="Test chat reactions">
+          <div><strong>Chat throws</strong><small>Follower → tomato · gifts → growing presents</small></div>
+          <div class="throw-test-buttons">
+            <button id="test-follow" type="button">Test follow 🍅</button>
+            <button data-test-gift="1" type="button">Gift 1</button>
+            <button data-test-gift="10" type="button">Gift 10</button>
+            <button data-test-gift="100" type="button">Gift 100</button>
+          </div>
+          <small class="chat-bridge-note">These are previews. Connect a LIVE event bridge to make real follows and gifts trigger them.</small>
+        </section>
+
+        <section class="voice-echo-panel" aria-label="Optional synthetic voice echo">
+          <label class="voice-echo-toggle"><input id="voice-echo-toggle" type="checkbox"><span><strong>AI voice echo</strong><small>Recognize my sentence, then speak it in a browser voice (short delay)</small></span></label>
+          <p id="voice-echo-status" role="status">Off. Turn on to try speech-to-text and voice playback.</p>
+          <small class="voice-echo-privacy">Opt-in: your browser may send audio to its speech service. This adds synthetic audio; it does not replace your TikTok mic.</small>
+        </section>
+
         <button class="mic-button" id="mic-button" type="button"><span class="mic-glyph">●</span><span id="mic-label">Enable microphone</span></button>
         <p class="mic-status" id="mic-status" role="status">Microphone is off.</p>
-        <p class="privacy-note"><span>◎</span> Audio is measured in this browser and is not recorded or uploaded.</p>
+        <p class="privacy-note"><span>◎</span> Mic levels stay local. If AI voice echo is enabled, your browser may send speech audio to its recognition service; the site does not store it.</p>
       </aside>
 
       <section class="preview-panel" aria-label="Avatar preview">
@@ -66,17 +83,18 @@
             <img class="eye-pop" src="assets/eye-pop.svg" alt="" aria-hidden="true">
             <img class="mood-brows" src="assets/angry-brows.svg" alt="" aria-hidden="true">
             <div class="mouth" id="mouth" aria-hidden="true"><span></span></div>
+            <div class="throw-layer" id="preview-throw-layer" aria-hidden="true"></div>
           </div>
           <div class="stage-caption"><span class="sound-bars"><i></i><i></i><i></i><i></i></span><span id="stage-message">Your avatar appears here</span><span class="audio-meter"><small>MIC</small><span class="meter-track"><i class="level-fill"></i></span><b class="level-value">0%</b></span></div>
         </div>
         <div class="source-card">
-          <div><p class="eyebrow">TIKTOK LIVE STUDIO</p><h3>Add the avatar to TikTok</h3><p>The overlay requests mic access and tries to start on load. Allow the browser prompt if shown; if it needs a click, choose <b>Interact</b> and click <b>Activate mic</b>. If the meter still says <b>MIC ON · NO LEVEL</b>, open this overlay in Chrome, allow its mic, then add <b>Add source → Window capture → Chrome</b> in TikTok. Keep Chrome open and unminimized; the room background is included. Keep your normal TikTok mic on for voice audio.</p></div>
+          <div><p class="eyebrow">TIKTOK LIVE STUDIO</p><h3>Add the avatar to TikTok</h3><p>The overlay has no mic activation button: it requests mic access and starts on load. Follower/gift test buttons preview tomato and size-scaled gift throws. Real LIVE events need an event bridge; the Link source does not provide chat events by itself. Mic setup: if access is blocked, allow it in TikTok/browser source settings and reload. If there is no mic level, open the overlay in Chrome and use <b>Add source → Window capture → Chrome</b> in TikTok. Keep Chrome open and unminimized; keep your normal TikTok mic on for voice audio.</p></div>
           <button class="copy-button" id="copy-link" type="button">Copy overlay link</button>
         </div>
       </section>
     </section>
 
-    <footer><span>TalkFrame · no account required</span><span>Mic animation only · no voice recording</span></footer>
+    <footer><span>TalkFrame · no account required</span><span>Optional speech echo uses your browser's speech features</span></footer>
   </main>
 
   <section class="overlay-mode" id="overlay-mode" aria-label="TikTok avatar browser source">
@@ -85,11 +103,12 @@
       <img class="eye-pop" src="assets/eye-pop.svg" alt="" aria-hidden="true">
       <img class="mood-brows" src="assets/angry-brows.svg" alt="" aria-hidden="true">
       <div class="mouth" id="overlay-mouth" aria-hidden="true"><span></span></div>
+      <div class="throw-layer" id="overlay-throw-layer" aria-hidden="true"></div>
     </div>
     <div class="overlay-controls" id="overlay-controls">
-      <button id="overlay-mic-button" type="button">Activate mic</button>
-      <span id="overlay-mic-state">MIC OFF · CLICK ENABLE</span>
-      <span class="audio-meter"><small>MIC</small><span class="meter-track"><i class="level-fill"></i></span><b class="level-value">0%</b></span>
+          <span id="overlay-mic-state">MIC STARTING…</span>
+          <span id="overlay-voice-state">VOICE OFF</span>
+          <span class="audio-meter"><small>MIC</small><span class="meter-track"><i class="level-fill"></i></span><b class="level-value">0%</b></span>
     </div>
   </section>
 

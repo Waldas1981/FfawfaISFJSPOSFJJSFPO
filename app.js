@@ -23,9 +23,13 @@
   const micLabel = $('mic-label');
   const micStatus = $('mic-status');
   const previewState = $('preview-state');
-  const overlayMicButton = $('overlay-mic-button');
   const overlayMicState = $('overlay-mic-state');
+  const overlayVoiceState = $('overlay-voice-state');
   const overlayControls = $('overlay-controls');
+  const voiceEchoToggle = $('voice-echo-toggle');
+  const voiceEchoStatus = $('voice-echo-status');
+  const previewThrowLayer = $('preview-throw-layer');
+  const overlayThrowLayer = $('overlay-throw-layer');
   const toast = $('toast');
   const controls = {
     x: $('mouth-x'),
@@ -57,6 +61,20 @@
   let noiseFloor = 0.003;
   let silentFrames = 0;
   let noSignalShown = false;
+  let processorReader = null;
+  const recentThrowTimes = [];
+  let liveEventChannel = null;
+  let followSoundContext = null;
+  let voiceEchoEnabled = false;
+  let voiceRecognition = null;
+  let voiceRecognitionRunning = false;
+  let voiceSpeechActive = false;
+  let voiceCanRestart = true;
+  let pendingVoiceText = '';
+  let voiceRestartTimer = 0;
+  try {
+    if ('BroadcastChannel' in window) liveEventChannel = new BroadcastChannel('talkframe-live-events');
+  } catch { /* The overlay still supports same-page custom events. */ }
 
   function notify(message) {
     toast.textContent = message;
@@ -119,6 +137,10 @@
   }
 
   const savedImage = storage.get('avatarImage', '');
+  const savedVoiceEcho = storage.get('voiceEcho', 'false') === 'true';
+  voiceEchoToggle.checked = urlParams.has('voice') ? urlParams.get('voice') === '1' : savedVoiceEcho;
+  voiceEchoEnabled = voiceEchoToggle.checked;
+  if (voiceEchoEnabled) setVoiceEchoStatus('Waiting for microphone permission…');
   if (savedImage.startsWith('data:image/')) {
     image.src = savedImage;
     overlayImage.src = savedImage;
@@ -170,18 +192,34 @@
     document.querySelector('.preview-badge').classList.toggle('active', enabled);
     const lowerMessage = message.toLowerCase();
     const overlayStatus = lowerMessage.includes('denied') || lowerMessage.includes('blocked') || lowerMessage.includes('allow access')
-      ? 'MIC BLOCKED · ALLOW IN TIKTOK'
-      : lowerMessage.includes('https') || lowerMessage.includes('unavailable')
-        ? 'MIC UNAVAILABLE IN THIS SOURCE'
-        : lowerMessage.includes('no microphone')
-          ? 'NO MIC FOUND'
-          : lowerMessage.includes('busy')
-            ? 'MIC BUSY · CLOSE OTHER APPS'
-            : 'MIC OFF · CLICK ENABLE';
+      ? 'MIC BLOCKED · ALLOW IN SOURCE SETTINGS'
+      : lowerMessage.includes('browser paused') || lowerMessage.includes('suspended')
+        ? 'MIC PAUSED · BROWSER RESTRICTION'
+        : lowerMessage.includes('checking') || lowerMessage.includes('starting')
+          ? 'MIC STARTING…'
+          : lowerMessage.includes('https') || lowerMessage.includes('unavailable')
+            ? 'MIC UNAVAILABLE IN THIS SOURCE'
+            : lowerMessage.includes('no microphone')
+              ? 'NO MIC FOUND'
+              : lowerMessage.includes('busy')
+                ? 'MIC BUSY · CLOSE OTHER APPS'
+                : 'MIC OFF';
     overlayMicState.textContent = enabled
       ? lowerMessage.includes('no mic level') ? 'MIC ON · NO LEVEL' : 'MIC ON'
       : overlayStatus;
     overlayControls.classList.toggle('is-on', enabled);
+  }
+
+  function setVoiceEchoStatus(message) {
+    voiceEchoStatus.textContent = message;
+    const status = message.toLowerCase();
+    overlayVoiceState.textContent = !voiceEchoEnabled ? 'VOICE OFF'
+      : status.includes('speaking') ? 'VOICE SPEAKING'
+        : status.includes('unavailable') || status.includes('stopped') || status.includes('could not')
+          ? 'VOICE UNAVAILABLE'
+          : status.includes('listen') || status.includes('starting') || status.includes('waiting')
+            ? 'VOICE LISTENING'
+            : 'VOICE ON';
   }
 
   function setSpeaking(speaking, openness = 0.7, screaming = false, fierce = false) {
@@ -201,16 +239,117 @@
         : speaking ? 'Speaking detected' : (mediaStream ? 'Listening for your voice' : 'Your avatar appears here');
   }
 
-  function animateMic() {
-    if (!analyser || !sampleBuffer || !frequencyBuffer) return;
-    analyser.getByteTimeDomainData(sampleBuffer);
-    analyser.getByteFrequencyData(frequencyBuffer);
-    let sum = 0;
-    for (const value of sampleBuffer) {
-      const centered = (value - 128) / 128;
-      sum += centered * centered;
+  async function playFollowSound() {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      let context = audioContext && audioContext.state !== 'closed' ? audioContext : followSoundContext;
+      if (!context || context.state === 'closed') {
+        context = new AudioContextClass();
+        followSoundContext = context;
+      }
+      if (context.state === 'suspended') await context.resume();
+      if (context.state !== 'running') return;
+      const start = context.currentTime;
+      [660, 880, 990].forEach((frequency, index) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const begins = start + index * .095;
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(frequency, begins);
+        gain.gain.setValueAtTime(.0001, begins);
+        gain.gain.exponentialRampToValueAtTime(.045, begins + .018);
+        gain.gain.exponentialRampToValueAtTime(.0001, begins + .18);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(begins);
+        oscillator.stop(begins + .19);
+      });
+    } catch { /* Autoplay rules may block a sound until the user interacts. */ }
+  }
+
+  function throwItem(kind, value = 1) {
+    if (kind === 'tomato') void playFollowSound();
+    const now = Date.now();
+    while (recentThrowTimes.length && now - recentThrowTimes[0] > 1000) recentThrowTimes.shift();
+    if (recentThrowTimes.length >= 8) return;
+    recentThrowTimes.push(now);
+
+    const safeValue = Math.max(1, Math.min(100000, Number(value) || 1));
+    const giftScale = Math.min(3.8, .85 + Math.log2(safeValue + 1) * .36);
+    const layers = isOverlay ? [overlayThrowLayer] : [previewThrowLayer];
+    for (const layer of layers) {
+      const item = document.createElement('span');
+      item.className = `throw-item throw-item--${kind}`;
+      item.textContent = kind === 'tomato' ? '🍅' : '🎁';
+      item.setAttribute('aria-hidden', 'true');
+      const startsLeft = Math.random() < .5;
+      item.style.setProperty('--throw-start-x', startsLeft ? '-12%' : '112%');
+      item.style.setProperty('--throw-start-y', `${20 + Math.random() * 55}%`);
+      item.style.setProperty('--throw-target-x', `${42 + Math.random() * 16}%`);
+      item.style.setProperty('--throw-target-y', `${34 + Math.random() * 23}%`);
+      item.style.setProperty('--throw-scale', String(kind === 'tomato' ? 1.05 : giftScale));
+      layer.append(item);
+      window.setTimeout(() => item.remove(), 1100);
+
+      if (kind === 'tomato') {
+        window.setTimeout(() => {
+          if (!layer.isConnected) return;
+          const stain = document.createElement('span');
+          stain.className = 'tomato-splat';
+          stain.style.left = `${34 + Math.random() * 32}%`;
+          stain.style.top = `${39 + Math.random() * 31}%`;
+          stain.setAttribute('aria-hidden', 'true');
+          layer.append(stain);
+          window.setTimeout(() => stain.remove(), 3300);
+        }, 650);
+      }
     }
-    const rms = Math.sqrt(sum / sampleBuffer.length);
+  }
+
+  function handleLiveEvent(payload) {
+    let event = payload?.detail ?? payload;
+    if (typeof event === 'string') {
+      try { event = JSON.parse(event); }
+      catch { event = { type: event }; }
+    }
+    if (!event || typeof event !== 'object') return;
+    const nestedGift = event.gift && typeof event.gift === 'object' ? event.gift : {};
+    const type = String(event.type ?? event.event ?? event.kind ?? event.action ?? '')
+      .toLowerCase().replace(/[\s_-]/g, '');
+    if (type.includes('follow') || event.isFollow === true) {
+      throwItem('tomato');
+      return;
+    }
+    if (!type.includes('gift') && !type.includes('donat') && !type.includes('cheer')) return;
+
+    const firstNumber = (...values) => values.map(Number).find((number) => Number.isFinite(number) && number > 0);
+    const directValue = firstNumber(event.giftValue, event.donationAmount, event.amount, event.value, event.coins);
+    const diamonds = firstNumber(event.diamondCount, event.diamonds, nestedGift.diamondCount, nestedGift.diamonds);
+    const repeat = firstNumber(event.repeatCount, event.repeat_count, event.quantity) || 1;
+    const value = directValue || (diamonds ? diamonds * repeat : repeat);
+    throwItem('gift', value);
+  }
+
+  function publishLiveEvent(event) {
+    handleLiveEvent(event);
+    try { liveEventChannel?.postMessage(event); }
+    catch { /* Preview still animates locally if cross-context delivery is blocked. */ }
+  }
+
+  if (liveEventChannel) liveEventChannel.addEventListener('message', (event) => handleLiveEvent(event.data));
+  window.addEventListener('message', (event) => {
+    // The payload is interpreted only as a follow/gift signal and never as HTML.
+    if (event.source === window.parent || event.origin === window.location.origin) handleLiveEvent(event.data);
+  });
+  window.addEventListener('talkframe:live-event', (event) => publishLiveEvent(event.detail));
+  window.TalkFrame = Object.freeze({
+    onFollow: (event = {}) => publishLiveEvent({ ...event, type: 'follow' }),
+    onGift: (event = {}) => publishLiveEvent({ ...event, type: 'gift' }),
+    handleLiveEvent: publishLiveEvent
+  });
+
+  function processMicSignal(rms, spectralBrightness, animateNextFrame = false) {
     updateLevel(rms);
     const sensitivity = Number(controls.sensitivity.value) / 100;
     if (rms < noiseFloor * 2.2) noiseFloor = noiseFloor * .98 + rms * .02;
@@ -227,8 +366,26 @@
       setMicState(true, 'Microphone signal detected — live reaction active.');
     }
 
-    // A lightweight local tone cue: loud speech with sustained high-frequency energy
-    // reads as intense. It cannot reliably distinguish anger from excited shouting.
+    // This local tone cue is approximate: sustained loud, bright speech looks fierce.
+    const forceful = rms > Math.max(.065, threshold * 1.65) && spectralBrightness > 1100;
+    fierceFrames = forceful ? Math.min(24, fierceFrames + 1) : Math.max(0, fierceFrames - 2);
+    const fierce = fierceFrames >= 16;
+    const openness = screaming
+      ? Math.min(1.3, .95 + (rms - screamThreshold) * 2.5)
+      : speaking ? Math.min(1, .24 + (rms - threshold) * 9) : .14;
+    setSpeaking(speaking, openness, screaming, fierce);
+    if (animateNextFrame) frame = requestAnimationFrame(animateMic);
+  }
+
+  function animateMic() {
+    if (!analyser || !sampleBuffer || !frequencyBuffer) return;
+    analyser.getByteTimeDomainData(sampleBuffer);
+    analyser.getByteFrequencyData(frequencyBuffer);
+    let sum = 0;
+    for (const value of sampleBuffer) {
+      const centered = (value - 128) / 128;
+      sum += centered * centered;
+    }
     let weightedFrequency = 0;
     let totalEnergy = 0;
     const maxBin = Math.min(frequencyBuffer.length, Math.floor(5000 * analyser.fftSize / audioContext.sampleRate));
@@ -237,21 +394,191 @@
       weightedFrequency += energy * bin * audioContext.sampleRate / analyser.fftSize;
       totalEnergy += energy;
     }
-    const spectralBrightness = totalEnergy ? weightedFrequency / totalEnergy : 0;
-    const forceful = rms > Math.max(.065, threshold * 1.65) && spectralBrightness > 1100;
-    fierceFrames = forceful ? Math.min(24, fierceFrames + 1) : Math.max(0, fierceFrames - 2);
-    const fierce = fierceFrames >= 16;
-    const openness = screaming
-      ? Math.min(1.3, .95 + (rms - screamThreshold) * 2.5)
-      : speaking ? Math.min(1, .24 + (rms - threshold) * 9) : .14;
-    setSpeaking(speaking, openness, screaming, fierce);
-    frame = requestAnimationFrame(animateMic);
+    processMicSignal(
+      Math.sqrt(sum / sampleBuffer.length),
+      totalEnergy ? weightedFrequency / totalEnergy : 0,
+      true
+    );
+  }
+
+  function stopProcessedMicMeter() {
+    const reader = processorReader;
+    processorReader = null;
+    if (reader) void reader.cancel().catch(() => {});
+  }
+
+  async function readProcessedMic(reader) {
+    while (mediaStream && processorReader === reader) {
+      let result;
+      try { result = await reader.read(); }
+      catch { break; }
+      if (result.done) break;
+      const audioData = result.value;
+      try {
+        const samples = new Float32Array(audioData.numberOfFrames);
+        audioData.copyTo(samples, { planeIndex: 0, format: 'f32-planar' });
+        let sum = 0;
+        let crossings = 0;
+        let previous = samples[0] || 0;
+        for (let index = 0; index < samples.length; index += 1) {
+          const value = samples[index];
+          sum += value * value;
+          if ((previous <= 0 && value > 0) || (previous >= 0 && value < 0)) crossings += 1;
+          previous = value;
+        }
+        const rms = Math.sqrt(sum / Math.max(1, samples.length));
+        const brightness = crossings * audioData.sampleRate / (2 * Math.max(1, samples.length));
+        processMicSignal(rms, brightness);
+      } catch {
+        setMicState(false, 'Automatic mic-frame analysis failed in this browser. Reload the source or allow Web Audio to start after a normal interaction.');
+        break;
+      } finally {
+        audioData.close?.();
+      }
+    }
+    if (processorReader === reader) processorReader = null;
+  }
+
+  function startProcessedMicMeter() {
+    const audioTrack = mediaStream?.getAudioTracks()[0];
+    if (!audioTrack || typeof window.MediaStreamTrackProcessor !== 'function') return false;
+    try {
+      const processor = new window.MediaStreamTrackProcessor({ track: audioTrack });
+      processorReader = processor.readable.getReader();
+      setMicState(true);
+      void readProcessedMic(processorReader);
+      return true;
+    } catch {
+      stopProcessedMicMeter();
+      return false;
+    }
   }
 
   function runMicAnimation() {
+    stopProcessedMicMeter();
     setMicState(true);
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(animateMic);
+  }
+
+  function stopVoiceRecognition() {
+    clearTimeout(voiceRestartTimer);
+    voiceRestartTimer = 0;
+    const recognition = voiceRecognition;
+    voiceRecognition = null;
+    voiceRecognitionRunning = false;
+    voiceCanRestart = false;
+    pendingVoiceText = '';
+    voiceSpeechActive = false;
+    if (recognition) {
+      recognition.onstart = null;
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      try { recognition.abort(); } catch { /* It may already be stopped. */ }
+    }
+    window.speechSynthesis?.cancel();
+  }
+
+  function scheduleVoiceRecognitionRestart() {
+    if (!voiceEchoEnabled || !voiceCanRestart || !voiceRecognition || voiceSpeechActive) return;
+    clearTimeout(voiceRestartTimer);
+    voiceRestartTimer = window.setTimeout(() => {
+      if (!voiceEchoEnabled || !voiceCanRestart || !voiceRecognition || voiceSpeechActive) return;
+      try { voiceRecognition.start(); }
+      catch { setVoiceEchoStatus('Voice recognition could not restart; try toggling AI voice echo off and on.'); }
+    }, 350);
+  }
+
+  function speakRecognizedWords(text) {
+    const speechSynthesis = window.speechSynthesis;
+    if (!speechSynthesis || !text) return;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = document.documentElement.lang || navigator.language || 'en-GB';
+    utterance.rate = 1;
+    const matchingVoice = speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase() === utterance.lang.toLowerCase())
+      || speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith(utterance.lang.split('-')[0].toLowerCase()));
+    if (matchingVoice) utterance.voice = matchingVoice;
+    voiceSpeechActive = true;
+    setVoiceEchoStatus('Speaking the recognized sentence in your browser voice.');
+    utterance.onend = () => {
+      voiceSpeechActive = false;
+      if (voiceEchoEnabled) {
+        setVoiceEchoStatus('Listening for your next sentence.');
+        scheduleVoiceRecognitionRestart();
+      }
+    };
+    utterance.onerror = () => {
+      voiceSpeechActive = false;
+      if (voiceEchoEnabled) scheduleVoiceRecognitionRestart();
+    };
+    speechSynthesis.cancel();
+    speechSynthesis.speak(utterance);
+  }
+
+  function startVoiceEcho() {
+    voiceEchoEnabled = voiceEchoToggle.checked;
+    if (!voiceEchoEnabled) {
+      stopVoiceRecognition();
+      setVoiceEchoStatus('Off.');
+      return;
+    }
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
+      voiceCanRestart = false;
+      setVoiceEchoStatus('This browser does not support speech recognition and spoken playback.');
+      return;
+    }
+    if (voiceRecognition) return;
+
+    voiceCanRestart = true;
+    const recognition = new Recognition();
+    voiceRecognition = recognition;
+    recognition.lang = document.documentElement.lang || navigator.language || 'en-GB';
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => {
+      voiceRecognitionRunning = true;
+      setVoiceEchoStatus('Listening. Your browser may process speech online.');
+    };
+    recognition.onresult = (event) => {
+      let finalText = '';
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (result.isFinal) finalText += result[0]?.transcript || '';
+      }
+      finalText = finalText.trim();
+      if (!finalText) return;
+      pendingVoiceText = finalText;
+      try { recognition.stop(); }
+      catch { /* onend normally delivers the final phrase to synthesis. */ }
+    };
+    recognition.onerror = (event) => {
+      voiceRecognitionRunning = false;
+      const fatalErrors = ['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported'];
+      if (fatalErrors.includes(event.error)) {
+        voiceCanRestart = false;
+        setVoiceEchoStatus(`Voice recognition stopped (${event.error}). Check browser permissions and language support.`);
+      } else {
+        setVoiceEchoStatus('Voice recognition paused; retrying…');
+      }
+    };
+    recognition.onend = () => {
+      voiceRecognitionRunning = false;
+      if (pendingVoiceText) {
+        const phrase = pendingVoiceText;
+        pendingVoiceText = '';
+        speakRecognizedWords(phrase);
+      } else scheduleVoiceRecognitionRestart();
+    };
+    try {
+      recognition.start();
+      setVoiceEchoStatus('Starting speech recognition…');
+    } catch (error) {
+      voiceCanRestart = false;
+      setVoiceEchoStatus(`Could not start speech recognition: ${error.name || 'browser restriction'}.`);
+    }
   }
 
   async function startMic(automatic = false) {
@@ -271,9 +598,9 @@
         audioContext = new AudioContextClass();
         await audioContext.resume();
       }
-      // Try to reuse an existing permission on page load. Browsers still require
-      // the user to grant first-time access; the visible button remains the fallback.
+      // Try to reuse existing permission on load; first-time mic prompts still need approval.
       mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (voiceEchoEnabled) startVoiceEcho();
       if (automatic) {
         audioContext = new AudioContextClass();
         await audioContext.resume().catch(() => {});
@@ -285,7 +612,10 @@
       sampleBuffer = new Uint8Array(analyser.fftSize);
       frequencyBuffer = new Uint8Array(analyser.frequencyBinCount);
       if (audioContext.state === 'suspended') {
-        setMicState(false, 'Microphone permission is ready. Click Activate mic to start the sound meter.');
+        // Chromium can keep Web Audio suspended until a click even after mic access
+        // was granted. Use raw mic frames when that API is available, avoiding a button.
+        if (automatic && startProcessedMicMeter()) return;
+        setMicState(false, 'Microphone permission is ready, but this browser paused audio analysis. Allow autoplay for this source or open it in a browser that supports automatic mic-frame analysis.');
         return;
       }
       runMicAnimation();
@@ -300,7 +630,7 @@
       const errorName = error?.name;
       let message = 'Could not start the microphone. Check Windows microphone privacy and close other apps using it.';
       if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError' || errorName === 'SecurityError') {
-        message = 'Microphone permission needs your approval. Click Activate mic and allow access.';
+        message = 'Microphone access is blocked for this source. Allow it in TikTok or browser site settings, then reload the overlay.';
       } else if (errorName === 'NotFoundError' || errorName === 'DevicesNotFoundError') {
         message = 'No microphone was found. Connect/select a mic, then retry.';
       } else if (errorName === 'NotReadableError' || errorName === 'TrackStartError') {
@@ -314,6 +644,9 @@
 
   async function stopMic() {
     cancelAnimationFrame(frame);
+    stopProcessedMicMeter();
+    stopVoiceRecognition();
+    if (voiceEchoEnabled) setVoiceEchoStatus('Paused because the microphone is off.');
     if (mediaStream) mediaStream.getTracks().forEach((track) => track.stop());
     if (audioContext && audioContext.state !== 'closed') await audioContext.close();
     mediaStream = null;
@@ -342,10 +675,53 @@
     else await startMic(false);
   }
   micButton.addEventListener('click', toggleMic);
-  overlayMicButton.addEventListener('click', toggleMic);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && audioContext?.state === 'suspended') audioContext.resume().catch(() => {});
+  voiceEchoToggle.addEventListener('change', () => {
+    voiceEchoEnabled = voiceEchoToggle.checked;
+    storage.set('voiceEcho', String(voiceEchoEnabled));
+    startVoiceEcho();
+    if (voiceEchoEnabled && !mediaStream && !micStarting) void startMic(false);
   });
+  $('test-follow').addEventListener('click', () => publishLiveEvent({ type: 'follow' }));
+  document.querySelectorAll('[data-test-gift]').forEach((button) => {
+    button.addEventListener('click', () => publishLiveEvent({
+      type: 'gift',
+      giftValue: Number(button.dataset.testGift),
+      giftName: 'Test gift'
+    }));
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && audioContext?.state === 'suspended') {
+      audioContext.resume().then(() => {
+        if (audioContext?.state === 'running' && mediaStream) runMicAnimation();
+      }).catch(() => {});
+    }
+  });
+
+  // Some Chromium embeds only unlock Web Audio after a real gesture. The overlay
+  // has no mic button; any ordinary pointer or keyboard interaction can release
+  // that browser restriction after the mic stream has already been granted.
+  async function resumeOverlayAudio() {
+    if (!isOverlay || !mediaStream || audioContext?.state !== 'suspended') return;
+    try {
+      await audioContext.resume();
+      if (audioContext?.state === 'running') runMicAnimation();
+    } catch { /* Keep automatic direct-frame analysis running if available. */ }
+  }
+  function unlockFollowAudio() {
+    if (followSoundContext?.state === 'suspended') followSoundContext.resume().catch(() => {});
+  }
+  function retryOverlayVoiceFromGesture() {
+    if (!isOverlay || !voiceEchoEnabled || voiceCanRestart) return;
+    stopVoiceRecognition();
+    voiceEchoEnabled = voiceEchoToggle.checked;
+    startVoiceEcho();
+  }
+  document.addEventListener('pointerdown', unlockFollowAudio, { passive: true });
+  document.addEventListener('keydown', unlockFollowAudio);
+  document.addEventListener('pointerdown', retryOverlayVoiceFromGesture, { passive: true });
+  document.addEventListener('keydown', retryOverlayVoiceFromGesture);
+  document.addEventListener('pointerdown', resumeOverlayAudio, { passive: true });
+  document.addEventListener('keydown', resumeOverlayAudio);
 
   $('copy-link').addEventListener('click', async () => {
     const sourceUrl = new URL(window.location.href);
@@ -354,17 +730,17 @@
     sourceUrl.searchParams.set('y', controls.y.value);
     sourceUrl.searchParams.set('sensitivity', controls.sensitivity.value);
     sourceUrl.searchParams.set('scene', controls.background.value);
+    sourceUrl.searchParams.set('voice', voiceEchoToggle.checked ? '1' : '0');
     try {
       await navigator.clipboard.writeText(sourceUrl.toString());
-      notify('Overlay link copied with your mouth, sensitivity and background settings. Add it as a Link source in TikTok LIVE Studio.');
+      notify('Overlay link copied with your mouth, sensitivity, background, and voice-echo settings. Add it as a Link source in TikTok LIVE Studio.');
     } catch {
       window.prompt('Copy this browser-source URL:', sourceUrl.toString());
     }
   });
 
   async function startMicAutomatically() {
-    // Attempt activation on load; if the browser needs a gesture or permission,
-    // startMic leaves the in-source Activate button available as a fallback.
+    // Request the saved mic permission immediately; the overlay has no activation button.
     await startMic(true);
   }
 
