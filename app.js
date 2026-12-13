@@ -264,11 +264,9 @@
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       audioContext = new AudioContextClass();
       await audioContext.resume();
-      // This stream is only metered, never sent to speakers; avoid suppression/AGC
-      // flattening the level changes that drive the face.
-      mediaStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-      });
+      // Ask for the browser's default audio input with no optional constraints;
+      // embedded webviews are more likely to support this simple request.
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       analyser = audioContext.createAnalyser();
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.55;
