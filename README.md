@@ -17,7 +17,7 @@ The overlay URL is the same address with `?overlay=1` at the end. The setup page
 3. Click **Enable microphone** and allow microphone access to check the animation.
 4. Click **Copy overlay link**.
 5. In TikTok LIVE Studio, add a **Browser/Web source** and paste the copied URL.
-6. In the browser source, click **Enable mic** and allow its microphone permission. The browser source may use separate permissions from your normal browser tab.
+6. Use TikTok's **Interact** control for the Browser source, click **Enable mic for this source**, and allow microphone access in TikTok's embedded browser. This permission is separate from the setup tab; if TikTok Studio blocks mic access for web sources, the avatar cannot hear your mic there.
 7. Position and resize the source in your scene. Keep your usual TikTok microphone source enabled for the actual voice audio.
 
 The overlay reacts to microphone loudness. It does **not** make the picture speak with a generated voice, transcribe speech, or send microphone audio to TikTok. The site does not record or upload microphone audio.
@@ -32,4 +32,4 @@ The mic volume drives a simple animated mouth overlay; it is not AI facial anima
 
 ## Hosting and development
 
-This is a plain HTML/CSS/JavaScript site with no server or API keys. GitHub Actions deploys the repository root to GitHub Pages on branch pushes. Microphone permission requires HTTPS; GitHub Pages provides HTTPS.
+This is a plain HTML/CSS/JavaScript site with no server or API keys. The GitHub Pages workflow deploys the repository root from `main`. Microphone permission requires HTTPS; GitHub Pages provides HTTPS.
