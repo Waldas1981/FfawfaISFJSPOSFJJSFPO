@@ -1,13 +1,5 @@
-# Gradle
-.gradle/
-build/
-
-# IDE files
-.idea/
-*.iml
+# Local development files
+.DS_Store
+Thumbs.db
 .vscode/
-
-# Local Java settings
-.settings/
-.classpath
-.project
+.idea/

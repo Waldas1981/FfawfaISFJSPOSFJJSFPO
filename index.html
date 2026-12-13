@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0d14">
+  <title>TalkFrame — Live Avatar</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="TalkFrame home"><span class="brand-mark">TF</span><span>TALKFRAME</span></a>
+      <span class="top-note"><span class="live-dot"></span> BROWSER SOURCE READY</span>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow">YOUR VOICE, YOUR CHARACTER</p>
+      <h1>Make a picture<br><span>move when you speak.</span></h1>
+      <p class="lede">Choose an avatar, allow microphone access, and use the overlay link in TikTok LIVE Studio. Your voice stays in your browser; this page only uses its volume to animate the mouth.</p>
+    </section>
+
+    <section class="workspace" aria-label="Avatar controls and preview">
+      <aside class="control-panel">
+        <div class="panel-heading"><span class="step">01</span><div><h2>Set up your avatar</h2><p>Pick any image, then position its mouth.</p></div></div>
+        <label class="upload-box" for="avatar-file">
+          <span class="upload-icon">↑</span>
+          <span><strong>Choose a picture</strong><small>PNG, JPG, WEBP or GIF</small></span>
+          <input id="avatar-file" type="file" accept="image/*">
+        </label>
+        <p class="local-note">A file you choose here previews locally. To make a photo part of the public GitHub site, add it as <code>assets/avatar.jpg</code>.</p>
+
+        <div class="slider-row">
+          <label for="mouth-x">Mouth position <span id="mouth-x-label">50%</span></label>
+          <input id="mouth-x" type="range" min="10" max="90" value="50">
+        </div>
+        <div class="slider-row">
+          <label for="mouth-y">Vertical position <span id="mouth-y-label">67%</span></label>
+          <input id="mouth-y" type="range" min="20" max="92" value="67">
+        </div>
+        <div class="slider-row">
+          <label for="sensitivity">Mic sensitivity <span id="sensitivity-label">35%</span></label>
+          <input id="sensitivity" type="range" min="5" max="90" value="35">
+        </div>
+
+        <button class="mic-button" id="mic-button" type="button"><span class="mic-glyph">●</span><span id="mic-label">Enable microphone</span></button>
+        <p class="mic-status" id="mic-status" role="status">Microphone is off.</p>
+        <p class="privacy-note"><span>◎</span> Audio is measured in this browser and is not recorded or uploaded.</p>
+      </aside>
+
+      <section class="preview-panel" aria-label="Avatar preview">
+        <div class="preview-topline"><span>LIVE PREVIEW</span><span class="preview-badge"><i></i><span id="preview-state">MIC OFF</span></span></div>
+        <div class="avatar-stage" id="avatar-stage">
+          <div class="avatar-frame" id="avatar-frame">
+            <img id="avatar-image" src="assets/avatar.svg" alt="Selected talking avatar">
+            <div class="mouth" id="mouth" aria-hidden="true"><span></span></div>
+          </div>
+          <div class="stage-caption"><span class="sound-bars"><i></i><i></i><i></i><i></i></span><span id="stage-message">Your avatar appears here</span></div>
+        </div>
+        <div class="source-card">
+          <div><p class="eyebrow">TIKTOK LIVE STUDIO</p><h3>Use as a browser source</h3><p>Copy the overlay URL and add it as a Web / Browser source. Allow microphone access in that source.</p></div>
+          <button class="copy-button" id="copy-link" type="button">Copy overlay link</button>
+        </div>
+      </section>
+    </section>
+
+    <footer><span>TalkFrame · no account required</span><span>Mic animation only · no voice recording</span></footer>
+  </main>
+
+  <section class="overlay-mode" id="overlay-mode" aria-label="TikTok avatar browser source">
+    <div class="overlay-avatar" id="overlay-avatar">
+      <img id="overlay-image" src="assets/avatar.svg" alt="Talking avatar">
+      <div class="mouth" id="overlay-mouth" aria-hidden="true"><span></span></div>
+    </div>
+    <div class="overlay-controls" id="overlay-controls">
+      <button id="overlay-mic-button" type="button">Enable mic</button>
+      <span id="overlay-mic-state">MIC OFF</span>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
