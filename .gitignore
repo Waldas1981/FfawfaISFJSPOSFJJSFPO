@@ -1,0 +1,13 @@
+# Gradle
+.gradle/
+build/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# Local Java settings
+.settings/
+.classpath
+.project

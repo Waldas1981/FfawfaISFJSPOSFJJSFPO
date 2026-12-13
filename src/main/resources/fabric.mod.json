@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "orderflip",
+  "version": "${version}",
+  "name": "OrderFlip Scout",
+  "description": "A manual market-spread scanner for comparing visible buy and sell listings.",
+  "authors": ["OrderFlip"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.orderflip.OrderFlipClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
