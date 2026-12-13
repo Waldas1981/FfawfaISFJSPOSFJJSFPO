@@ -18,16 +18,18 @@ This is a manual scouting aid, not an auction bot. It does **not** send server c
 
 1. Install Fabric Loader for Minecraft Java Edition **26.3** (Java 25 or newer).
 2. Put the matching Fabric API jar (26.3) in your `mods` folder.
-3. Download `orderflip-1.0.0.jar` from this repository's GitHub Releases and put it in `mods`.
+3. Download `orderflip-1.1.0.jar` from this repository's GitHub Releases and put it in `mods`.
 4. Start the Fabric 26.3 profile. The key can be changed under **Options → Controls → Key Binds → OrderFlip Scout**.
 
 ## Use
 
-1. Open the market/order screen you want to compare.
+1. Run **`/orders`** and leave the order menu open.
 2. Press **`[`** to capture it using the currently selected capture side and open the scout.
-3. Use **Next capture** to switch between BUY and SELL, then close the scout.
-4. Open the other market screen and press **`[`** again.
-5. Review matched items and spreads. The result is a rough comparison, not a promise of profit.
+3. Use **Next capture** to set the next capture to SELL, then close the scout.
+4. Run **`/ah`** and press **`[`** again to capture the auction menu.
+5. Review the highlighted **BEST** item and the matched price spreads. The recommendation is a rough estimate, not a promise of profit.
+
+The BEST line selects the highest positive estimated spread per item among the two captured menus. It only considers priced items that appear in both captures; it cannot see other pages until you capture them too.
 
 The client may need to show the relevant item's price in its tooltip for it to be recognised. A capture with zero priced rows means the open menu's prices were not available in the scanned tooltips.
 

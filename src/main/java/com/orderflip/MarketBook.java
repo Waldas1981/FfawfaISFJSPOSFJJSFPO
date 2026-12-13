@@ -77,6 +77,13 @@ final class MarketBook {
         return result;
     }
 
+    Opportunity bestPositiveOpportunity() {
+        return opportunities().stream()
+                .filter(opportunity -> opportunity.spread().signum() > 0)
+                .findFirst()
+                .orElse(null);
+    }
+
     int buyCount() { return buy.size(); }
     int sellCount() { return sell.size(); }
 

@@ -50,21 +50,31 @@ final class FlipScoutScreen extends Screen {
         graphics.fill(left, top, left + 440, top + 250, 0xF0131A24);
         graphics.fill(left, top, left + 440, top + 2, 0xFF45D6B0);
         graphics.text(this.font, "ORDERFLIP SCOUT", left + 10, top + 10, 0xFF45D6B0, false);
-        graphics.text(this.font, "Visible-menu scanner  |  [ toggles this panel", left + 180, top + 11, 0xFFB7C5D6, false);
+        graphics.text(this.font, "Use /orders + /ah, then press [", left + 230, top + 11, 0xFFB7C5D6, false);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
 
         graphics.text(this.font, "Last BUY capture: " + book.captureMessage(MarketBook.Side.BUY), left + 10, top + 66, 0xFFB7C5D6, false);
         graphics.text(this.font, "Last SELL capture: " + book.captureMessage(MarketBook.Side.SELL), left + 10, top + 80, 0xFFB7C5D6, false);
         graphics.text(this.font, "BUY items: " + book.buyCount() + "    SELL items: " + book.sellCount(), left + 10, top + 96, 0xFF8FA2B8, false);
-        graphics.fill(left + 10, top + 113, left + 430, top + 114, 0xFF384555);
-        graphics.text(this.font, "ITEM", left + 10, top + 121, 0xFF8FA2B8, false);
-        graphics.text(this.font, "BUY /ea", left + 240, top + 121, 0xFF8FA2B8, false);
-        graphics.text(this.font, "SELL /ea", left + 305, top + 121, 0xFF8FA2B8, false);
-        graphics.text(this.font, "SPREAD", left + 370, top + 121, 0xFF8FA2B8, false);
+        MarketBook.Opportunity best = book.bestPositiveOpportunity();
+        if (best == null) {
+            graphics.fill(left + 10, top + 106, left + 430, top + 124, 0xFF332C1D);
+            graphics.text(this.font, "BEST FLIP: none yet — capture /orders and /ah", left + 16, top + 111, 0xFFFFD27A, false);
+        } else {
+            graphics.fill(left + 10, top + 106, left + 430, top + 124, 0xFF173629);
+            String bestName = best.name().length() > 23 ? best.name().substring(0, 20) + "..." : best.name();
+            String bestText = "BEST: " + bestName + "  +" + money(best.spread()) + " coins/item (" + best.percent().stripTrailingZeros().toPlainString() + "%)";
+            graphics.text(this.font, bestText, left + 16, top + 111, 0xFF64E6A8, false);
+        }
+        graphics.fill(left + 10, top + 130, left + 430, top + 131, 0xFF384555);
+        graphics.text(this.font, "ITEM", left + 10, top + 138, 0xFF8FA2B8, false);
+        graphics.text(this.font, "BUY /ea", left + 240, top + 138, 0xFF8FA2B8, false);
+        graphics.text(this.font, "SELL /ea", left + 305, top + 138, 0xFF8FA2B8, false);
+        graphics.text(this.font, "SPREAD", left + 370, top + 138, 0xFF8FA2B8, false);
 
         List<MarketBook.Opportunity> opportunities = book.opportunities();
         int start = Math.min(scroll, Math.max(0, opportunities.size() - 1));
-        int y = top + 138;
+        int y = top + 154;
         for (int i = start; i < opportunities.size() && y < top + 224; i++, y += 15) {
             MarketBook.Opportunity row = opportunities.get(i);
             int color = row.spread().signum() > 0 ? 0xFF64E6A8 : 0xFFFF9C8D;
