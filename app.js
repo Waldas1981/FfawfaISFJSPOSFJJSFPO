@@ -58,7 +58,7 @@
 
   function applySettings() {
     const x = Number(storage.get('mouthX', '50'));
-    const y = Number(storage.get('mouthY', '67'));
+    const y = Number(storage.get('mouthY', '27'));
     const sensitivity = Number(storage.get('sensitivity', '35'));
     controls.x.value = String(x);
     controls.y.value = String(y);

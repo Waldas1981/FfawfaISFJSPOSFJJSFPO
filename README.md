@@ -24,7 +24,7 @@ The overlay reacts to microphone loudness. It does **not** make the picture spea
 
 ## Pictures and privacy
 
-`assets/avatar.svg` is the starter picture. You can pick any image on the setup page for a local preview; it is stored in that browser's local storage and is not uploaded by the website. The browser-source view can use that saved image when it shares the same browser storage. For a reliable public avatar in all browser sources, a picture can be added to this GitHub repository as a site asset—but the repository is public, so anyone can view and download it. No personal photo has been added yet.
+`assets/avatar.png` is the 2D illustration made from the provided Minecraft-character screenshot. It is committed to this public GitHub repository, so anyone can view and download it. You can also pick any image on the setup page for a local preview; that selection is stored in that browser's local storage and is not uploaded by the website. The browser-source view can use the locally selected image when it shares the same browser storage.
 
 ## What “best” means here
 
