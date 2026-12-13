@@ -123,7 +123,15 @@
     micStatus.textContent = message || (enabled ? 'Listening — speak to animate the avatar.' : 'Microphone is off.');
     previewState.textContent = enabled ? 'MIC ON' : 'MIC OFF';
     document.querySelector('.preview-badge').classList.toggle('active', enabled);
-    overlayMicState.textContent = enabled ? 'MIC ON' : 'MIC OFF';
+    const lowerMessage = message.toLowerCase();
+    const overlayStatus = lowerMessage.includes('denied')
+      ? 'MIC PERMISSION DENIED — ALLOW IT IN TIKTOK'
+      : lowerMessage.includes('https')
+        ? 'HTTPS REQUIRED'
+        : lowerMessage.includes('could not start') || lowerMessage.includes('not provide microphone')
+          ? 'MIC NOT AVAILABLE IN THIS SOURCE'
+          : 'MIC OFF · CLICK ENABLE';
+    overlayMicState.textContent = enabled ? 'MIC ON' : overlayStatus;
     overlayControls.classList.toggle('is-on', enabled);
   }
 
